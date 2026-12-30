@@ -84,10 +84,10 @@ export async function assembleVault(opts: { storage?: SqliteOperationStorage; va
     execute: async (i: { id: string }) => ({ events: [{ type: 'note.added', aggregate_type: 'note', aggregate_id: i.id, payload: { id: i.id } }], result: { id: i.id } }),
   })
   registerQuery({
-    name: 'vault.contents', description: 'What is in the vault', clientScoped: false, version: '1.0.0',
+    name: 'vault.contents', description: 'What is in the vault', callerScoped: false, version: '1.0.0',
     allowedRoles: ['admin'], allowedAssurances: ['aal2'], output: z.array(z.string()), handler: async () => ['gold'],
   })
-  registerQuery({ name: 'notes', description: 'All notes', clientScoped: false, version: '1.0.0', output: z.array(z.string()), handler: async () => [] })
+  registerQuery({ name: 'notes', description: 'All notes', callerScoped: false, version: '1.0.0', output: z.array(z.string()), handler: async () => [] })
   sealRegistries()
   const adminId = await ensureUser('admin@t.dev', 'Admin', 'admin')
   const userId = await ensureUser('user@t.dev', 'User', 'user')

@@ -50,7 +50,7 @@ test('there is one source, it is a function that answers accounts, and it is reg
 })
 
 test('the seal asks for a source where somebody has to be identified, and only there', () => {
-  const query = (over: object) => ({ name: 'open.hours', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => 'ten to six', ...over })
+  const query = (over: object) => ({ name: 'open.hours', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => 'ten to six', ...over })
   const seal = (register: () => void) => {
     kernel.resetKernelForTests()
     kernel.registerStorage(memoryStorage())
@@ -82,7 +82,7 @@ async function externalProvider() {
     name: 'item.make', description: 'd', example: 'e', allowedRoles: ['clerk'], scope: 'none', version: '1.0.0', input: z.strictObject({ id: z.string() }), output: z.null(),
     execute: async ({ id }) => ({ events: [{ type: 'item.made', aggregate_type: 'item', aggregate_id: id, payload: { id } }], result: null }),
   })
-  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.array(z.strictObject({ id: z.string() })), handler: async () => kernel.db.prepare('SELECT id FROM items').all() })
+  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.array(z.strictObject({ id: z.string() })), handler: async () => kernel.db.prepare('SELECT id FROM items').all() })
   kernel.registerUndoReadGate(async () => {})
   kernel.registerUndoPolicies({ 'item.made': { kind: 'unavailable', code: 'undo.unavailable', reason: 'r' } })
   kernel.sealRegistries()

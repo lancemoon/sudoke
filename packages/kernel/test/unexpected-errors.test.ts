@@ -55,7 +55,7 @@ async function assemble(over: Partial<CommandDefinition> = {}, hooks: { readGate
   registerCommand({ ...base, name: 'item.create', execute: async () => ({ events: [event], result: null }), ...over })
   registerCommand({ ...base, name: 'item.plain', execute: async () => ({ events: [event], result: null }) })
   const query = (name: string, handler: () => Promise<unknown>, params?: Record<string, z.ZodType>) =>
-    registerQuery({ name, description: 'd', clientScoped: false, version: '1.0.0', output: z.any(), handler, ...(params ? { params } : {}) })
+    registerQuery({ name, description: 'd', callerScoped: false, version: '1.0.0', output: z.any(), handler, ...(params ? { params } : {}) })
   query('broken', async () => boom())
   query('uncoded', async () => { throw new GateError(3, 'policy', SECRET_TEXT) })
   query('params', async () => null, { a: z.string().transform(() => boom()) })

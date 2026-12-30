@@ -162,7 +162,7 @@ test('9 — a row outside the range takes the whole answer back', async (t) => {
   let rows: unknown = SEATS
   const f = await assemble(() => {
     registerQuery({
-      ...query, name: 'leaky', description: 'Forgets to filter', clientScoped: true, scope: 'store', params: { store: z.string().optional() },
+      ...query, name: 'leaky', description: 'Forgets to filter', callerScoped: true, scope: 'store', params: { store: z.string().optional() },
       targetOf: (p) => p.store, targetOfRow: (row) => (row as Seat).store, handler: async () => rows,
     })
   })
@@ -208,7 +208,7 @@ test('9b — scopeViolations gives a test the same verdict in words', async () =
 test('9c — the rows of a page: rowsOf says where they are', async (t) => {
   const printed = t.mock.method(console, 'error', () => {})
   let page: unknown
-  const paged = { ...query, description: 'A page', clientScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat) => row.store, handler: async () => page }
+  const paged = { ...query, description: 'A page', callerScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat) => row.store, handler: async () => page }
   const f = await assemble(() => {
     registerQuery({ ...paged, name: 'page', rowsOf: (r) => r.items })
     registerQuery({ ...paged, name: 'bare' })
@@ -250,7 +250,7 @@ const linesOf = (printed: { mock: { calls: ReadonlyArray<{ arguments: readonly u
 test('9d — rows that name no target at all were not checked, and that is said: once per query on the standard error, and to every test', async (t) => {
   const printed = t.mock.method(console, 'error', () => {})
   let answer: unknown
-  const scoped = { ...query, description: 'd', clientScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat) => row.store, handler: async () => answer }
+  const scoped = { ...query, description: 'd', callerScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat) => row.store, handler: async () => answer }
   const f = await assemble(() => {
     registerQuery({ ...scoped, name: 'wrapped' })
     registerQuery({ ...scoped, name: 'sums' })
@@ -287,7 +287,7 @@ test('9d — rows that name no target at all were not checked, and that is said:
 test('9e — an answer with nothing in it is no answer that was not checked', async (t) => {
   const printed = t.mock.method(console, 'error', () => {})
   let answer: unknown
-  const scoped = { ...query, description: 'd', clientScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat | undefined) => row?.store, handler: async () => answer }
+  const scoped = { ...query, description: 'd', callerScoped: true, scope: 'store', targetOf: () => undefined, targetOfRow: (row: Seat | undefined) => row?.store, handler: async () => answer }
   const f = await assemble(() => {
     registerQuery({ ...scoped, name: 'plain' })
     registerQuery({ ...scoped, name: 'pointed', rowsOf: (r) => r.items ?? [] })
@@ -410,12 +410,12 @@ test('12 — the fingerprints of commands, and of queries that declare no scope,
       })
       registerTransitionMachine('pin', [{ from: 'a', to: 'b', command: 'pin.free', roles: ['clerk'] }])
       const q = { version: '1.0.0', handler: async () => [] }
-      registerQuery({ ...q, name: 'pin.plain', description: 'Plain', clientScoped: false, output: z.array(z.string()), ...scope })
+      registerQuery({ ...q, name: 'pin.plain', description: 'Plain', callerScoped: false, output: z.array(z.string()), ...scope })
       registerQuery({
-        ...q, name: 'pin.full', description: 'Full', clientScoped: true, allowedRoles: ['boss'], allowedAssurances: ['aal2'], behaviorRevision: 'b1',
+        ...q, name: 'pin.full', description: 'Full', callerScoped: true, allowedRoles: ['boss'], allowedAssurances: ['aal2'], behaviorRevision: 'b1',
         params: { store: z.string().optional().describe('store') }, output: z.array(z.object({ id: z.string() })),
       })
-      registerQuery({ ...q, name: 'pin.public', description: 'Public', clientScoped: false, public: true, output: z.array(z.string()) })
+      registerQuery({ ...q, name: 'pin.public', description: 'Public', callerScoped: false, public: true, output: z.array(z.string()) })
     })
     assert.equal(boot, '')
     return Object.fromEntries([

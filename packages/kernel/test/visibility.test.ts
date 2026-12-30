@@ -102,9 +102,9 @@ async function assemble() {
     { from: 'new', to: 'painted', command: 'box.paint', roles: ['boss', 'clerk'] },
     { from: 'painted', to: 'sealed', command: 'box.make', roles: ['boss'] },
   ])
-  registerQuery({ name: 'boxes', description: 'All boxes (open to every role)', clientScoped: false, version: '1.0.0', output: z.array(z.object({ id: z.string() })), handler: async () => [] })
-  registerQuery({ name: 'keys', description: 'Keys (boss only)', clientScoped: false, version: '1.0.0', allowedRoles: ['boss'], output: z.array(z.string()), handler: async () => [] })
-  registerQuery({ name: 'ping', description: 'Ping (public)', clientScoped: false, version: '1.0.0', public: true, output: z.literal('pong'), handler: async () => 'pong' })
+  registerQuery({ name: 'boxes', description: 'All boxes (open to every role)', callerScoped: false, version: '1.0.0', output: z.array(z.object({ id: z.string() })), handler: async () => [] })
+  registerQuery({ name: 'keys', description: 'Keys (boss only)', callerScoped: false, version: '1.0.0', allowedRoles: ['boss'], output: z.array(z.string()), handler: async () => [] })
+  registerQuery({ name: 'ping', description: 'Ping (public)', callerScoped: false, version: '1.0.0', public: true, output: z.literal('pong'), handler: async () => 'pong' })
   await ensureUser('boss@t.dev', 'Boss', 'boss')
   await ensureUser('clerk@t.dev', 'Clerk', 'clerk')
   await ensureUser('guest@t.dev', 'Guest', 'guest')
@@ -278,11 +278,11 @@ test('registerQuery validation — public×allowedRoles contradiction and unregi
   registerAccounts()
   registerRoles(['boss'])
   assert.throws(
-    () => registerQuery({ name: 'bad1', description: 'x', clientScoped: false, public: true, allowedRoles: ['boss'], output: z.null(), handler: async () => null }),
+    () => registerQuery({ name: 'bad1', description: 'x', callerScoped: false, public: true, allowedRoles: ['boss'], output: z.null(), handler: async () => null }),
     /contradict/,
   )
   assert.throws(
-    () => registerQuery({ name: 'bad2', description: 'x', clientScoped: false, allowedRoles: ['sailor'], output: z.null(), handler: async () => null }),
+    () => registerQuery({ name: 'bad2', description: 'x', callerScoped: false, allowedRoles: ['sailor'], output: z.null(), handler: async () => null }),
     /unregistered role/,
   )
 })

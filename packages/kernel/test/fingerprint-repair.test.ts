@@ -65,7 +65,7 @@ function seal(o: Assembly = {}) {
     execute: async () => ({ events: [], result: null }),
   })
   kernel.registerCommand({ name: 'a.two', description: 'Two', example: 'e', allowedRoles: ['admin', 'clerk'], scope: 'none', version: '1.0.0', input: z.object({}), output: z.null(), execute: async () => ({ events: [], result: null }) })
-  kernel.registerQuery({ name: 'a.list', description: 'List', clientScoped: false, version: '1.0.0', allowedRoles: roles, output: z.null(), handler: async () => null })
+  kernel.registerQuery({ name: 'a.list', description: 'List', callerScoped: false, version: '1.0.0', allowedRoles: roles, output: z.null(), handler: async () => null })
   const rule = (command: string, to: string) => ({ from: 'idle', to, command, roles: o.tableRoles ?? ['admin', 'clerk'] })
   if (o.rulesOf) kernel.registerTransitionMachine('m', [...(o.rulesOf === 'a.one' ? [rule('a.one', o.to?.one ?? 'done')] : []), rule('a.two', o.to?.two ?? 'done')])
   kernel.registerUndoPolicies({ 'a.done': { kind: 'unavailable', code: 'a.first', reason: 'r', mayRead: async () => {} } })

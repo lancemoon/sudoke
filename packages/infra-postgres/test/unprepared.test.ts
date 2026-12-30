@@ -59,7 +59,7 @@ function deploy(schema: string, extra: Partial<PostgresStorageOptions> = {}) {
     name: 'ping', description: 'd', example: 'e', allowedRoles: ['clerk'], scope: 'none', version: '1.0.0',
     input: z.strictObject({}), output: z.null(), execute: async () => ({ events: [], result: null }),
   })
-  kernel.registerQuery({ name: 'delegations', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => kernel.db.prepare(`SELECT id FROM ${schema}.delegations`).all() })
+  kernel.registerQuery({ name: 'delegations', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => kernel.db.prepare(`SELECT id FROM ${schema}.delegations`).all() })
   kernel.sealRegistries()
   const me: kernel.Identity = { userId: 'u1', name: 'C', role: 'clerk', scopes: [] }
   const ping = () => kernel.executeCommand('ping', { contract: { commandVersion: '1.0.0', commandRevision: kernel.commandRevisionOf('ping')!, protocolVersion: kernel.PROTOCOL_VERSION } }, me)

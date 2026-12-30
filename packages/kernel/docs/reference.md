@@ -449,7 +449,7 @@ read what:
 | `allowedRoles` · `allowedAssurances` | as on commands. Left out: every role, every session |
 | `scope` | the kind of target your policy judges. `'none'`, the default, judges none |
 | `targetOf(params)` | the target of a call, or `undefined` for a call that names none (a list). May be `async` |
-| `clientScoped` | what a delegation limited to targets gets for a call without a target. `false`: a refusal. `true`: the handler's answer. With `true` you promise that it holds only what the caller may see |
+| `callerScoped` | what a delegation limited to targets gets for a call without a target. `false`: a refusal. `true`: the handler's answer. With `true` you promise that it holds only what the caller may see |
 | `targetOfRow(row)` | the target of one row of the result, so that the kernel can check the rows. Needs a `scope` |
 | `rowsOf(result)` | the array of rows inside a result that wraps them: `(page) => page.items` for `{ items, total }`, or several lists in one: `(r) => [...r.mine, ...r.shared]`. Needs `targetOfRow` |
 | `handler(params, identity, frame)` | `frame.target`: the target that was judged. `frame.delegationTargets`: the targets the delegation is limited to for this query, `undefined` when it limits none |
@@ -477,7 +477,7 @@ caller who may use the query.
 - The policy is asked with `undefined`. It allows the whole range or refuses the call.
 - **For a person, `frame.target` and `frame.delegationTargets` are then both `undefined`.** The handler has to apply
   the caller's own range itself. One that goes by the frame alone answers for all targets, and the kernel cannot tell.
-- A delegation limited to targets reads only queries with a `scope`, and needs `clientScoped: true` for a call without
+- A delegation limited to targets reads only queries with a `scope`, and needs `callerScoped: true` for a call without
   a target. The handler then filters by the range of the person behind it, and by `frame.delegationTargets`.
 
 **The row check.** With `targetOfRow` the kernel checks the rows the handler answers.

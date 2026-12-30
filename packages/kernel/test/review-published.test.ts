@@ -46,7 +46,7 @@ test('C-F11 strict: a malformed query version fails the assembly', async () => {
     execute: async () => ({ events: [{ type: 'x.done', aggregate_type: 'x', aggregate_id: '1', payload: {} }], result: null }),
   })
   registerUndoPolicies({ 'x.done': { kind: 'unavailable', code: 'x.no', reason: 'never', mayRead: async () => {} } })
-  registerQuery({ name: 'x.list', description: 'x', clientScoped: false, version: 'not-semver', output: z.null(), handler: async () => null })
+  registerQuery({ name: 'x.list', description: 'x', callerScoped: false, version: 'not-semver', output: z.null(), handler: async () => null })
   await assert.rejects(async () => sealRegistries(), /valid semver query versions/)
 })
 

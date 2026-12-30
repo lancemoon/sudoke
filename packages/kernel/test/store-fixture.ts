@@ -14,7 +14,7 @@ export const SEATS: Seat[] = [{ id: 's1', store: 'T1' }, { id: 's2', store: 'T1'
 export const seatShape = z.object({ id: z.string(), store: z.string() }).strict()
 
 export const command = { example: 'e', version: '1.0.0', input: z.object({ store: z.string() }).strict(), output: z.null(), execute: async () => ({ events: [], result: null }) }
-export const query = { version: '1.0.0', clientScoped: false, output: z.any() }
+export const query = { version: '1.0.0', callerScoped: false, output: z.any() }
 
 /** boss: every store. clerk: T1 and T2. `more` registers what one test needs beside the common queries */
 export async function assembleStores(more: () => void = () => {}) {
@@ -45,7 +45,7 @@ export async function assembleStores(more: () => void = () => {}) {
   registerCommand({ ...command, name: 'notice.post', description: 'Post', allowedRoles: ['boss', 'clerk'], scope: 'none' })
   // one store or, without a store, the caller's whole range: the handler filters
   registerQuery({
-    ...query, name: 'seats', description: 'Seats', clientScoped: true, scope: 'store', output: z.array(seatShape),
+    ...query, name: 'seats', description: 'Seats', callerScoped: true, scope: 'store', output: z.array(seatShape),
     params: { store: z.string().optional() }, targetOf: (p) => p.store, targetOfRow: (row) => (row as Seat).store,
     handler: async ({ store }, me, frame) => {
       frames.push(frame)

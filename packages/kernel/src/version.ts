@@ -5,4 +5,4 @@
  */
 
 /** The version of @sudoke/kernel that is running, as in its package.json */
-export const KERNEL_VERSION: string = '0.15.2'
+export const KERNEL_VERSION: string = '0.16.0'

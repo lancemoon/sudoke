@@ -46,7 +46,7 @@ async function assemble() {
     precondition: async () => void (await kernel.db.prepare('SELECT 1').get()),
     execute: async ({ id }) => ({ events: [{ type: 'item.made', aggregate_type: 'item', aggregate_id: id, payload: { id } }], result: null }),
   })
-  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => kernel.db.prepare('SELECT id FROM items').all() })
+  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => kernel.db.prepare('SELECT id FROM items').all() })
   kernel.registerUndoReadGate(async () => {})
   kernel.registerUndoPolicies({ 'item.made': { kind: 'unavailable', code: 'undo.unavailable', reason: 'r' } })
   kernel.sealRegistries()

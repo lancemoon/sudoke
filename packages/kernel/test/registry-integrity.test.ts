@@ -122,6 +122,12 @@ test('the catalog shape names every kind a contract can carry — "unsupported" 
   assert.ok(JSON.stringify(describeShape(Node)).length < 2000, 'a recursive schema ends')
 })
 
+test('a query under the name of before 0.16 does not boot, and is told the new one', () => {
+  resetKernelForTests()
+  const old = { name: 'items', description: 'd', clientScoped: true, version: '1.0.0', output: z.null(), handler: async () => null }
+  assert.throws(() => registerQuery(old as never), /^Error: Query items declares clientScoped — since kernel 0\.16 the field is called callerScoped/)
+})
+
 test('no revision depends on the registration order — the personal view included', () => {
   const me = { userId: 'u', name: 'n', role: 'clerk', scopes: [] }
   const revisionsFor = (reverse: boolean) => {
@@ -133,7 +139,7 @@ test('no revision depends on the registration order — the personal view includ
     for (const name of inOrder(['item.archive', 'item.create', 'item.rename', 'order.place']))
       registerCommand({ name, description: 'd', example: 'e', allowedRoles: ['clerk'], scope: 'none', version: '1.0.0', input: z.object({}), output: z.null(), execute: async () => ({ events: [], result: null }) })
     for (const name of inOrder(['items', 'itemCounts', 'orders']))
-      registerQuery({ name, description: 'd', clientScoped: false, version: '1.0.0', output: z.null(), handler: async () => null })
+      registerQuery({ name, description: 'd', callerScoped: false, version: '1.0.0', output: z.null(), handler: async () => null })
     for (const machine of inOrder(['item', 'invoice'])) registerTransitionMachine(machine, [{ from: 'a', to: 'b', command: 'item.create', roles: ['clerk'] }])
     sealRegistries()
     return { catalog: catalogRevisionOf(), view: viewRevisionOf(me) }

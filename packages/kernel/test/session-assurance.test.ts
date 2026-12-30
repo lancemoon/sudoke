@@ -193,11 +193,11 @@ test('SA registration — the declaration is a non-empty list of names and contr
   for (const bad of [[], [''], ['  '], 'aal2', [1]]) assert.throws(command(bad), /allowedAssurances must be a non-empty list/, JSON.stringify(bad))
   assert.doesNotThrow(command(['aal2']))
   assert.throws(
-    () => registerQuery({ name: 'q', description: 'x', clientScoped: false, version: '1.0.0', public: true, allowedAssurances: ['aal2'], output: z.null(), handler: async () => null }),
+    () => registerQuery({ name: 'q', description: 'x', callerScoped: false, version: '1.0.0', public: true, allowedAssurances: ['aal2'], output: z.null(), handler: async () => null }),
     /public and allowedAssurances contradict/,
   )
   assert.throws(
-    () => registerQuery({ name: 'q2', description: 'x', clientScoped: false, version: '1.0.0', allowedAssurances: [], output: z.null(), handler: async () => null }),
+    () => registerQuery({ name: 'q2', description: 'x', callerScoped: false, version: '1.0.0', allowedAssurances: [], output: z.null(), handler: async () => null }),
     /allowedAssurances must be a non-empty list/,
   )
 })

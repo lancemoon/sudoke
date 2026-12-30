@@ -143,13 +143,6 @@ export const commands = [itemCreate]
   execute: async () => ({ events: [{ type: 'item.created' }], result: null }),
 }
 `,
-  'surface/main/src/Events.tsx': `export const summarize = (e) => {
-  switch (e.type) {
-    case 'item.created':
-      return 'Created'
-  }
-}
-`,
 }
 
 /** Checks CLEAN with only the given files replaced (null = the file is missing) */
@@ -182,7 +175,7 @@ test('the formatter never decides what is checked — every style reads the same
     const clean = checkApp(mapFiles(CLEAN, format))
     assert.equal(clean.status, 0, `${style}: ${clean.out}${clean.stderr}`)
     assert.match(clean.out, /violations: 0 \(files: 5, commands: 1, event contracts: 1\)/, style)
-    // the same app with every accompanying part missing — three violations in every style. The missing projection rule is the seal's to refuse (check:app)
+    // the same app with every accompanying part missing — two violations in every style. The missing projection rule is the seal's to refuse (check:app)
     const bare = checkApp(
       mapFiles(
         {
@@ -190,14 +183,13 @@ test('the formatter never decides what is checked — every style reads the same
           'src/domain/app-projector.ts': 'export const appProjector = {}\n',
           'src/domain/command-input-map.ts': 'export {}\n',
           'src/domain/commands/index.ts': 'export const commands = []\n',
-          'surface/main/src/Events.tsx': 'export const summarize = () => null\n',
         },
         format,
       ),
     )
     assert.equal(bare.status, 1, style)
-    assert.equal(bare.errors.length, 3, `${style}: ${bare.out}`)
-    for (const part of [/no history summary/, /not imported by the registry/, /command-input-map/]) assert.ok(bare.errors.some((e) => part.test(e)), `${style}: ${part}`)
+    assert.equal(bare.errors.length, 2, `${style}: ${bare.out}`)
+    for (const part of [/not imported by the registry/, /command-input-map/]) assert.ok(bare.errors.some((e) => part.test(e)), `${style}: ${part}`)
   }
 })
 
@@ -205,9 +197,8 @@ test('names with digits, underscores and hyphens are names too', () => {
   const r = checkApp({
     'src/domain/event-contracts.ts': `registerEventContracts({ 'item.created': a, 'stock_item2.re-counted': b })\n`,
   })
-  assert.equal(r.status, 1)
-  assert.deepEqual(r.errors.length, 1)
-  assert.ok(r.errors.every((e) => e.includes("'stock_item2.re-counted'")), r.out)
+  assert.equal(r.status, 0, 'and an event type without a sentence is for the surface to find: this check reads the domain only')
+  assert.match(r.out, /event contracts: 2\)/)
 })
 
 test('a command file is judged wherever it sits under commands/ — the path is the name', () => {
@@ -247,6 +238,7 @@ test('commented-out code is not there — a parked import or contract does not c
   assert.deepEqual([parked.status, parked.errors.length], [1, 1], parked.out)
   const retired = checkApp({ 'src/domain/event-contracts.ts': `registerEventContracts({\n  // 'item.retired': z.any(),\n  'item.created': z.any(),\n})\n` })
   assert.equal(retired.status, 0, retired.out)
+  assert.match(retired.out, /event contracts: 1\)/)
 })
 
 test('outside commands/: a command definition is misplaced, a query of the same shape is not', () => {

@@ -239,7 +239,7 @@ function detailOf(a, kind, it) {
       h('dt', {}, 'Public'), h('dd', {}, it.public ? 'yes, no sign-in needed' : 'no, sign-in required'),
       h('dt', {}, 'Allowed roles'), h('dd', {}, it.allowedRoles ? list(it.allowedRoles) : 'every role'),
       h('dt', {}, 'Scope'), h('dd', {}, !it.scope || it.scope === 'none' ? 'none (a delegation limited to targets cannot read it)' : it.scope),
-      h('dt', {}, 'Filtered by scope (clientScoped)'), h('dd', {}, it.clientScoped ? 'yes' : 'no'),
+      h('dt', {}, 'Filtered for the caller (callerScoped)'), h('dd', {}, (it.callerScoped ?? it.clientScoped) ? 'yes' : 'no') /* clientScoped: a file of kernel 0.15 */,
       h('dt', {}, 'revision'), h('dd', {}, h('code', {}, it.revision ?? '—')),
     )),
     sect('Parameters', fieldsTable({ fields: it.params || {} })),

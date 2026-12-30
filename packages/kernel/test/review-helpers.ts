@@ -59,7 +59,7 @@ export async function queryContractShapeOf(params: Record<string, z.ZodTypeAny>)
   registerStorage(memoryStorage())
   registerRoles(['clerk'])
   registerQuery({
-    name: 'demo.list', description: 'List', clientScoped: false, version: '1.0.0',
+    name: 'demo.list', description: 'List', callerScoped: false, version: '1.0.0',
     params, output: z.null(), handler: async () => null,
   })
   return queryContractShape(lookupQuery('demo.list')!)

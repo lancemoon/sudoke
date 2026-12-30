@@ -58,13 +58,13 @@ export async function assembleShelf(onDefault: () => void = () => {}, more: () =
   const quiet = { input: z.object({}).strict(), output: z.null(), execute: async () => ({ events: [], result: null }) }
   registerCommand({ ...quiet, name: 'shelf.close', description: 'Close the shelf', example: 'shelf.close {}', allowedRoles: ['reader'], scope: 'none', version: '1.0.0' })
   registerQuery({
-    name: 'books', description: 'Books by title', clientScoped: false, version: '1.0.0', allowedRoles: ['keeper', 'reader'],
+    name: 'books', description: 'Books by title', callerScoped: false, version: '1.0.0', allowedRoles: ['keeper', 'reader'],
     params: { search: z.string().max(40).optional().describe('part of a title'), limit: z.coerce.number().int().max(50).default(20) },
     output: z.array(z.object({ id: z.string(), title: z.string() })),
     handler: async ({ search }) => db.prepare('SELECT id, title FROM books WHERE title LIKE ? ORDER BY title').all(`%${search ?? ''}%`),
   })
-  registerQuery({ name: 'openingHours', description: 'When the library is open', clientScoped: false, version: '1.0.0', public: true, output: z.string(), handler: async () => '9 to 5' })
-  registerQuery({ name: 'readers', description: 'Who reads', clientScoped: false, version: '1.0.0', allowedRoles: ['reader'], output: z.array(z.string()), handler: async () => [] })
+  registerQuery({ name: 'openingHours', description: 'When the library is open', callerScoped: false, version: '1.0.0', public: true, output: z.string(), handler: async () => '9 to 5' })
+  registerQuery({ name: 'readers', description: 'Who reads', callerScoped: false, version: '1.0.0', allowedRoles: ['reader'], output: z.array(z.string()), handler: async () => [] })
   registerUndoReadGate(async () => {})
   registerUndoPolicies({ 'book.added': { kind: 'unavailable', code: 'book.kept', reason: 'A book stays' } })
   registerFieldUndo({

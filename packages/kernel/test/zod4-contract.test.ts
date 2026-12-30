@@ -215,7 +215,7 @@ test('Z4 a zod 3 schema is refused at registration — it would otherwise finger
   assert.throws(() => registerCommand(defOf(z.object({}), v3)), /Command output contract: demo\.go must be a zod 4 schema/)
   assert.throws(() => registerEventContracts({ 'demo.done': v3 }), /Event contract: demo\.done must be a zod 4 schema/)
   assert.throws(
-    () => registerQuery({ name: 'demo.list', description: 'x', clientScoped: false, version: '1.0.0', params: { q: v3 }, output: z.null(), handler: async () => null }),
+    () => registerQuery({ name: 'demo.list', description: 'x', callerScoped: false, version: '1.0.0', params: { q: v3 }, output: z.null(), handler: async () => null }),
     /Query param contract: demo\.list\.q must be a zod 4 schema/,
   )
   assert.equal(inputOf(v3), 'unsupported(not-a-zod4-schema)', 'the reader itself names the cause when handed one directly')

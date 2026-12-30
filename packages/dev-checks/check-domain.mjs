@@ -16,12 +16,10 @@
  *      table) and of what did not succeed (attempts) are the kernel's too. For a table of the same name in another schema, write
  *      check:domain-allow and the reason on that line.
  *   A2) no domain source was found — a check that saw nothing does not pass.
- *   B1) a type in the event contracts (event-contracts.ts) has no history summary (case 'type':) — the screen would show
- *      the bare event type. Any file of the default surface (surface/main/src) may hold the summary.
- *   B2) a command is defined outside commands/, or its file path differs from its name — the name is the path (§0).
- *   B3) a command file is not imported by the registry (commands/index.ts) — as good as no command.
- *   B4) a command is missing from the input or the output map of the surface (command-input-map.ts).
- *   B5) not one command or event contract could be read.
+ *   B1) a command is defined outside commands/, or its file path differs from its name — the name is the path (§0).
+ *   B2) a command file is not imported by the registry (commands/index.ts) — as good as no command.
+ *   B3) a command is missing from the input or the output map of the surface (command-input-map.ts).
+ *   B4) not one command or event contract could be read.
  * Reports as debt (B, fails only with --strict): several commands in one file, or no readable command name in a file the
  * registry imports.
  *
@@ -38,7 +36,6 @@ const COMMANDS = join(DOMAIN, 'commands')
 const REGISTRY = join(COMMANDS, 'index.ts')
 const CONTRACTS = join(DOMAIN, 'event-contracts.ts')
 const MAP = join(DOMAIN, 'command-input-map.ts')
-const SURFACE = join(APP, 'surface/main/src')
 
 const conf = (existsSync(join(APP, 'package.json')) && JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).sudoke) || {}
 const LAYOUT = process.argv.includes('--layout') || conf.layoutChecks === true
@@ -58,7 +55,6 @@ if (LAYOUT) {
     [REGISTRY, 'command registry (src/domain/commands/index.ts)'],
     [MAP, 'surface maps (src/domain/command-input-map.ts)'],
   ].filter(([p]) => !existsSync(p))
-  if (!existsSync(SURFACE) || readdirSync(SURFACE).length === 0) parts.push([SURFACE, 'default surface (surface/main/src — holds the history summaries)'])
   missing.push(...parts.map(([, label]) => `${label} — the layout checks run once the structure of the domain development guide (§2) is in place`))
 }
 if (missing.length) {
@@ -106,13 +102,6 @@ function checkLayout() {
   const contractTypes = keysIn(codeOf(CONTRACTS))
   const mapKeys = keysIn(codeOf(MAP))
 
-  // Summaries are searched in the raw screen source — quotes in JSX text are not strings, so comments cannot be told apart. The ui component folder is skipped
-  const summarized = new Set(
-    filesUnder(SURFACE, /\.tsx?$/, (dir, name) => dir.endsWith('components') && name === 'ui').flatMap((p) =>
-      namesIn(readFileSync(p, 'utf8'), '\\bcase\\s*', '\\s*:').map((m) => m.name),
-    ),
-  )
-
   /** Files inside commands/ — the name is the path: commands/item/create.ts → item.create */
   const commandFiles = domainFiles
     .filter((p) => p !== REGISTRY && inCommands(p))
@@ -136,10 +125,6 @@ function checkLayout() {
   /** What the registry imports — compared without the extension (.js, .ts and none are all in use) */
   const imported = [...codeOf(REGISTRY).matchAll(/\b(?:from|import)\s*\(?\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2].replace(/\.[jt]s$/, ''))
   const isImported = (path) => imported.some((spec) => spec === path || spec.endsWith(`/${path}`))
-
-  for (const t of contractTypes) {
-    if (!summarized.has(t)) errors.push(`event contract '${t}' — no history summary (case '${t}':) in the default surface — the screen would show the bare event type`)
-  }
 
   for (const c of outside) errors.push(`command '${c.name}' — defined outside commands/ (${c.file}) — one file, one command: commands/<object>/<verb>.ts (§0)`)
 

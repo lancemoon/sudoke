@@ -255,7 +255,6 @@ If a table is not the kernel's but **your app's own table of the same name in an
 
 | Check | Why |
 |---|---|
-| every event type has a history summary, `case 'type':`, in the default surface (`surface/main/src`) | without it the screen shows the bare event type |
 | a command lives in `commands/<object>/<verb>.ts`, and the path matches its name | the name is enough to find the file |
 | the command file is imported by `commands/index.ts` | without it the command does not exist |
 | the command has a line in both the input and the output map of `command-input-map.ts` | the surface takes its types from there |

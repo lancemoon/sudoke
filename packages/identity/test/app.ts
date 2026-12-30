@@ -142,7 +142,7 @@ export function assembleApp(port: kernel.StoragePort, { passwords = 'vault', has
     // a hash of the same form that is nobody's password, and belongs in the event
     execute: async ({ pin }) => ({ events: [{ type: 'link.shared', aggregate_type: 'link', aggregate_id: 'l', payload: { linkId: 'l', pinHash: await hashPasswordAsync(pin) } }], result: null }),
   })
-  kernel.registerQuery({ name: 'roster', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => db.prepare(`SELECT name FROM ${users}`).all() })
+  kernel.registerQuery({ name: 'roster', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => db.prepare(`SELECT name FROM ${users}`).all() })
   more?.()
   kernel.sealRegistries()
 

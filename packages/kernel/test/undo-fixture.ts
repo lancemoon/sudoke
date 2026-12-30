@@ -459,7 +459,7 @@ export async function assembleUndoDomain(
   registerQuery({
     name: 'item.list',
     description: 'List items',
-    clientScoped: false,
+    callerScoped: false,
     version: '1.0.0',
     output: z.array(z.object({ id: z.string(), name: z.string() })),
     handler: async () => (await db.prepare('SELECT id, name FROM items ORDER BY name').all()) as { id: string; name: string }[],

@@ -180,7 +180,7 @@ async function assemble(fail?: { attemptRow?: Error }) {
     name: 'item.list',
     version: '1.0.0',
     description: 'List items (private — never public)',
-    clientScoped: false,
+    callerScoped: false,
     output: z.array(z.object({ id: z.string(), name: z.string(), status: z.string() })),
     handler: async () => [...items.values()].map((i) => ({ id: i.id, name: i.name, status: i.status })),
   })

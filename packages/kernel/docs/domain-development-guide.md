@@ -28,8 +28,7 @@ one small app. The kernel's tests assemble and run them as they stand, so you ca
    `commands/client/setRegion.ts`.
 
 The first three are the kernel's rules. The last two are the way this guide works, and so is its layout
-([§2](#2-the-files-of-a-domain)), which adds two parts: a line in both surface maps, and a history summary for a new
-event type. `npm run check:app` and `npm run check:domain` find missing parts ([§11](#11-checking-your-work)).
+([§2](#2-the-files-of-a-domain)), which adds one part: a line in both surface maps. `npm run check:app` and `npm run check:domain` find missing parts ([§11](#11-checking-your-work)).
 
 ## 1. From a request to a command
 
@@ -71,7 +70,6 @@ src/
     undo.ts                       what can be undone                                 §9
     command-input-map.ts          input and output types for the surface             §3
     schema.ts                     the read tables                                    §4
-surface/main/src/                 the default surface — holds the history summary    §4
 ```
 
 Another layout works as well. If you keep this one, `"layoutChecks": true` lets `check:domain` check it
@@ -482,28 +480,26 @@ await mails.prepare('INSERT INTO mail_queue (id, client_id) VALUES (?, ?)').run(
 - `db` still writes in projection rules, and outside a kernel call: the schema above, a migration, a script, a route of your
   own.
 
-**History screens show one sentence per event**, written by the surface in its users' language:
+**History screens show one sentence per event**, written by the surface in its users' language. A surface in the same
+repository can take the event types from the domain, as a type only. The compiler then reports an event without a sentence:
 
 <!-- runnable: surface/main/src/summary.ts -->
 ```ts
-export function summarize(type: string, e: any): string {
-  switch (type) {
-    case 'client.registered':
-      return `Registered ${e.name}`
-    case 'client.regionChanged':
-      return `Region changed from ${e.oldRegion} to ${e.newRegion}`
-    case 'client.closed':
-      return 'Closed the client'
-    case 'delegation.issued':
-      return `Gave ${e.name} access until ${e.expiresAt.slice(0, 10)}`
-    case 'delegation.revoked':
-      return 'Took the access back'
-    case 'user.passwordChanged':
-      return 'Changed the password'
-    default:
-      return type
-  }
+import type { eventContracts } from '../../../src/domain/event-contracts.js'
+
+type EventType = keyof typeof eventContracts
+
+const sentences: Record<EventType, (e: any) => string> = {
+  'client.registered': (e) => `Registered ${e.name}`,
+  'client.regionChanged': (e) => `Region changed from ${e.oldRegion} to ${e.newRegion}`,
+  'client.closed': () => 'Closed the client',
+  'delegation.issued': (e) => `Gave ${e.name} access until ${e.expiresAt.slice(0, 10)}`,
+  'delegation.revoked': () => 'Took the access back',
+  'user.passwordChanged': () => 'Changed the password',
 }
+
+export const summarize = (type: string, e: any): string =>
+  Object.hasOwn(sentences, type) ? sentences[type as EventType](e) : type
 ```
 
 **To read past events in a command**, use the kernel's functions, never the `events` table:
@@ -549,7 +545,7 @@ export function registerContactEvents(): void {
 Then:
 
 4. **Change the readers** to the new shape and nothing else: projection rules, undo declarations and handlers, commands
-   that read past events, history summaries. Remove their fallbacks for the old shape.
+   that read past events, the sentences of history screens. Remove their fallbacks for the old shape.
 5. **Check the steps against real events.** `verifyEventTranslations()` on a restored backup translates every old event of
    the ledger and compares it with the present contract. `[]` means that all of them fit
    ([operations](operations-guide.md#when-the-shape-of-an-event-changes)).
@@ -713,7 +709,7 @@ export const clients: QueryDefinition = {
     region: z.enum(['domestic', 'overseas']).optional().describe('only this region'),
   },
   targetOf: ({ clientId }) => clientId, // undefined: the caller's whole range
-  clientScoped: true, // a promise: for the whole range, the handler returns only rows the caller may see
+  callerScoped: true, // a promise: for the whole range, the handler returns only rows the caller may see
   targetOfRow: (row: { id: string }) => row.id, // and the kernel checks it
   output: z.array(
     z.object({ id: z.uuid(), name: z.string(), region: z.string(), status: z.string(), managerId: z.uuid().nullable() }).strict(),
@@ -743,7 +739,7 @@ export const clients: QueryDefinition = {
 - **A call without a target** asks for the caller's whole range. `authorize` gets `undefined` and allows it, or refuses it
   ("name one client"). The handler then filters the rows, by the caller's scope and by `frame.delegationTargets`: the targets
   an agent is limited to, or `undefined` when its delegation limits none.
-- **`clientScoped: true`** is the promise that the handler does so. Without it, an agent limited to targets has to name one.
+- **`callerScoped: true`** is the promise that the handler does so. Without it, an agent limited to targets has to name one.
 - **`targetOfRow`** lets the kernel hold the handler to that promise. If one row is outside, the caller gets
   `query.scope_violation` and none of the rows. In tests, `scopeViolations(name, result, me)` names the rows' targets.
 - **`rowsOf`** says where the rows are in an answer like `{ items: […], total }`: `rowsOf: (page) => page.items`. Without it
@@ -1148,7 +1144,7 @@ npm install -D @sudoke/dev-checks
 |---|---|
 | `check:app` | assembles the app in a temporary folder: does it boot, what does the kernel remark on, is there one kernel and one zod? |
 | `collect:lines` | runs your smoke test and fails when the kernel reported a defect in the app's code, such as a hook that tried to write, even if the hook hid the refusal |
-| `check:domain` | reads the sources: does anything touch the kernel's tables directly? With `layoutChecks` also: is every command where its name says, in the registry and in the surface maps, and has every event type a history summary? |
+| `check:domain` | reads the sources: does anything touch the kernel's tables directly? With `layoutChecks` also: is every command where its name says, in the registry and in the surface maps? |
 | `catalog:dump` | writes everything the app registers as JSON. Commit the file, and every change of a contract shows up in the diff |
 | `catalog:view` | turns that file into a page |
 

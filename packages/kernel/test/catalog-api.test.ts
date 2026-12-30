@@ -79,7 +79,7 @@ async function assemble() {
   registerQuery({
     name: 'a.list',
     description: 'List',
-    clientScoped: false,
+    callerScoped: false,
     version: '1.2.0',
     output: z.array(z.object({ id: z.string() })),
     handler: async () => [],

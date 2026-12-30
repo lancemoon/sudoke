@@ -59,7 +59,7 @@ test('permission stages keep their order on a keyed request — delegation (2) a
 test('a refusal thrown by a query handler keeps its stage, code and recovery — it is not "retry"', async () => {
   const { me } = await assemble({
     more: () => {
-      const q = (name: string, handler: () => Promise<unknown>) => registerQuery({ name, description: 'd', clientScoped: false, version: '1.0.0', output: z.any(), handler })
+      const q = (name: string, handler: () => Promise<unknown>) => registerQuery({ name, description: 'd', callerScoped: false, version: '1.0.0', output: z.any(), handler })
       q('hidden', async () => { throw new GateError(3, 'policy', 'Another customer\'s order', { code: 'order.hidden' }) })
       q('stale', async () => { throw new GateError(5, 'precondition', 'Read the list again', { code: 'order.stale', recovery: { query: 'orders' } }) })
       q('broken', async () => { throw new Error('connection reset') })

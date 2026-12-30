@@ -77,7 +77,7 @@ export async function assembleApp(): Promise<void> {
   registerQuery({
     name: 'books',
     description: 'All books',
-    clientScoped: false,
+    callerScoped: false,
     version: '1.0.0',
     output: z.array(z.object({ id: z.string(), title: z.string() })),
     handler: async () => [],

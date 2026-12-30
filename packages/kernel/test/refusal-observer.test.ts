@@ -36,7 +36,7 @@ async function assemble(observer?: kernel.RefusalObserver, options: kernel.Kerne
       return { events: [], result: null }
     },
   })
-  kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => Promise.reject(new kernel.GateError(8, 'execute', 'No', { code: 'code.wrong' })) })
+  kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => Promise.reject(new kernel.GateError(8, 'execute', 'No', { code: 'code.wrong' })) })
   if (observer) registerRefusalObserver(observer)
   kernel.sealRegistries()
   const me: kernel.Identity = { userId: await ensureUser('c@t.dev', 'C', 'clerk'), name: 'C', role: 'clerk', scopes: [] }

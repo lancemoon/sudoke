@@ -92,6 +92,8 @@ export const inputShapeOf = (input: any): Record<string, any> => objectShapeOf(i
 export function registerQuery(def: QueryDefinition): void {
   assertOpenFor(defaultKernelState, `registerQuery ${def.name}`)
   if (defaultKernelState.queries.has(def.name)) throw new Error(`Query registered twice: ${def.name}`)
+  // without this a definition from before 0.16 would lose its promise in silence: lists refused to agents, and nobody told why
+  if ('clientScoped' in def) throw new Error(`Query ${def.name} declares clientScoped — since kernel 0.16 the field is called callerScoped, with the same meaning`)
   if (def.name.includes(':'))
     throw new Error(`Query name contains ':': ${def.name} — delegation entries separate the query from its target with it ('read:query:target'), so none could name this query`)
   if (def.public === true && (def.scope ?? 'none') !== 'none')

@@ -1,6 +1,6 @@
 {
   "name": "@sudoke/kernel",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "description": "SUDOKE kernel — the 9-stage command gate, ledger, registries and async storage port behind every sudoke app",
   "keywords": [
     "sudoke",

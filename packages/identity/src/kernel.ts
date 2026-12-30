@@ -10,7 +10,7 @@ export const { names, api } = needed(
   'allEventContractTypes', 'db', 'dropRetiredContent', 'GateError', 'loadIdentity', 'outsideLedger', 'readDomainEventsAfter', 'registerAssemblyDiagnostic', 'registerIdentitySource', 'registriesSealed', 'storageOf', 'toGateError',
 )
 /** `kernel` is the peer range of package.json (kernel: test/kernel-version.test.ts) */
-export const KERNEL_NEEDS: KernelNeeds = { package: '@sudoke/identity', kernel: '^0.15.0', names }
+export const KERNEL_NEEDS: KernelNeeds = { package: '@sudoke/identity', kernel: '^0.16.0', names }
 
 /** Stops with a sentence that says which package to raise. Asked where an app begins with this package: registerIdentity and ensureIdentityTables */
 export const checkKernel = (): void => assertKernelFits(kernel, KERNEL_NEEDS)

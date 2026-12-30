@@ -13,7 +13,7 @@ export const { names, api } = needed(
   'toGateError', 'unauthenticated', 'undoStatus', 'UNDO_STATUS_MAX_SEQS', 'visibleQueriesFor',
 )
 /** `kernel` is the peer range of package.json (kernel: test/kernel-version.test.ts) */
-export const KERNEL_NEEDS: KernelNeeds = { package: '@sudoke/mcp', kernel: '^0.15.0', names }
+export const KERNEL_NEEDS: KernelNeeds = { package: '@sudoke/mcp', kernel: '^0.16.0', names }
 
 /** Stops with a sentence that says which package to raise. Asked whenever a server is built */
 export const checkKernel = (): void => assertKernelFits(kernel, KERNEL_NEEDS)

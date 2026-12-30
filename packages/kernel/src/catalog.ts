@@ -100,7 +100,8 @@ export function queryContractShape(def: QueryDefinition): unknown {
     version: def.version ?? null,
     behaviorRevision: def.behaviorRevision ?? null,
     description: def.description,
-    clientScoped: def.clientScoped,
+    // the name this field had until 0.15 — a key of the recorded form, so renaming the field moved no revision and no release manifest
+    clientScoped: def.callerScoped,
     public: def.public ?? null,
     allowedRoles: def.allowedRoles ? sortedSet(def.allowedRoles) : null,
     ...(def.allowedAssurances ? { allowedAssurances: sortedSet(def.allowedAssurances) } : {}),
@@ -310,7 +311,7 @@ export function publishedQuery(q: QueryDefinition, restriction?: CommandRestrict
   return {
     name: q.name,
     description: q.description,
-    clientScoped: q.clientScoped,
+    callerScoped: q.callerScoped,
     public: q.public ?? false,
     ...(q.allowedRoles ? { allowedRoles: q.allowedRoles } : {}),
     ...(q.allowedAssurances ? { allowedAssurances: q.allowedAssurances } : {}),

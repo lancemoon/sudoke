@@ -58,7 +58,7 @@ async function assemble({ check = false, engine = (port: ReturnType<typeof sqlit
     input: z.strictObject({}), output: z.number().nullable(),
     execute: async () => ({ events: [], result: (await work()) as number | null }),
   })
-  kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', clientScoped: false, params: {}, output: z.any(), handler: async () => at('query') })
+  kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', callerScoped: false, params: {}, output: z.any(), handler: async () => at('query') })
   kernel.registerUndoReadGate(async () => {})
   kernel.registerUndoPolicies({ 'item.created': { kind: 'unavailable', code: 'undo.unavailable', reason: 'r' } })
   kernel.sealRegistries()

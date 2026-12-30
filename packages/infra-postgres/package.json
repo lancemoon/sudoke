@@ -1,6 +1,6 @@
 {
   "name": "@sudoke/infra-postgres",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "description": "SUDOKE physical layer — postgres.js behind the kernel's async storage port (advisory-lock write lane; any Postgres: Neon · Supabase · RDS · self-host)",
   "keywords": [
     "sudoke",
@@ -45,7 +45,7 @@
     "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts"
   },
   "peerDependencies": {
-    "@sudoke/kernel": "^0.15.0"
+    "@sudoke/kernel": "^0.16.0"
   },
   "dependencies": {
     "postgres": "^3.4.5"

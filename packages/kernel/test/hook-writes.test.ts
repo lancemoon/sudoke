@@ -108,7 +108,7 @@ async function assemble(ruleSql: () => kernel.SqlDialect = () => db, check = fal
   kernel.registerUndoReadGate(async () => at('undo.gate'))
   kernel.registerUndoPolicies({ 'item.created': { kind: 'supported', handlerId: 'create' }, 'item.reopened': { kind: 'unavailable', code: 'undo.unavailable', reason: 'r' } })
   kernel.registerQuery({
-    name: 'items', description: 'd', version: '1.0.0', clientScoped: false, scope: 'item', params: { id: z.string() }, output: z.any(),
+    name: 'items', description: 'd', version: '1.0.0', callerScoped: false, scope: 'item', params: { id: z.string() }, output: z.any(),
     targetOf: async (p) => (await at('query.targetOf'), p.id),
     handler: async (p) => (await at('query.handler'), db.prepare('SELECT id FROM items WHERE id = ?').all(p.id)),
     targetOfRow: (row) => (atOnce('query.targetOfRow'), (row as { id: string }).id),
@@ -484,7 +484,7 @@ test('an engine that is a class works through storageOf: its methods find their 
     kernel.registerStorage(engine as unknown as kernel.StoragePort)
     registerAccounts()
     const port = () => storageOf() as unknown as Engine
-    kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', clientScoped: false, public: true, output: z.any(), handler: async () => port().note(`hook${i}`) })
+    kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', callerScoped: false, public: true, output: z.any(), handler: async () => port().note(`hook${i}`) })
     assert.ok(port() instanceof Engine)
     assert.equal(await port().note(`boot${i}`), 1)
     assert.deepEqual(await executeQuery('q', {}, null), { ok: true, result: 2 })

@@ -1,6 +1,6 @@
 {
   "name": "@sudoke/mcp",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "SUDOKE MCP surface — an MCP server whose tools come from the commands and queries registered in the kernel",
   "keywords": [
     "sudoke",
@@ -43,7 +43,7 @@
     "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts"
   },
   "peerDependencies": {
-    "@sudoke/kernel": "^0.15.0",
+    "@sudoke/kernel": "^0.16.0",
     "zod": "^4.6.7"
   },
   "dependencies": {

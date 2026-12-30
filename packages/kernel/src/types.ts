@@ -146,7 +146,7 @@ export interface QueryDefinition {
    * delegation limited to targets, only rows of `frame.delegationTargets`. Without it the kernel refuses such a call
    * from such a delegation (query.delegation_denied), because it cannot filter rows itself. `targetOfRow` lets the
    * kernel check the promise */
-  clientScoped: boolean
+  callerScoped: boolean
   /** Scope kind — as on commands: 'none' (the default) skips the target checks, any other value is interpreted by the
    * app policy and needs `targetOf`. A query left at 'none' is closed to a delegation limited to targets: nothing
    * proves that its answer belongs to one of them. Contradicts public:true */

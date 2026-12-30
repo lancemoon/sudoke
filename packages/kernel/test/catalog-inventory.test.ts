@@ -79,8 +79,8 @@ function register(order: 'forward' | 'reverse' = 'forward', seal = true) {
   for (const c of order === 'forward' ? commands : [...commands].reverse()) registerCommand(c)
   registerTransitionMachine('a', [{ from: 'open', to: 'closed', command: 'a.bossOnly', roles: ['boss'] }])
   const queries = [
-    { name: 'a.secret', description: 'Boss list', clientScoped: false, allowedRoles: ['boss'], version: '1.0.0', output: z.array(z.object({ id: z.string() })), handler: async () => [] },
-    { name: 'a.open', description: 'Public list', clientScoped: false, public: true, version: '1.0.0', output: z.array(z.string()), handler: async () => [] },
+    { name: 'a.secret', description: 'Boss list', callerScoped: false, allowedRoles: ['boss'], version: '1.0.0', output: z.array(z.object({ id: z.string() })), handler: async () => [] },
+    { name: 'a.open', description: 'Public list', callerScoped: false, public: true, version: '1.0.0', output: z.array(z.string()), handler: async () => [] },
   ]
   for (const q of order === 'forward' ? queries : [...queries].reverse()) registerQuery(q)
   if (seal) sealRegistries()

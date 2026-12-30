@@ -146,7 +146,7 @@ import { z } from 'zod'
 import { readLedger, registerQuery } from '@sudoke/kernel'
 
 registerQuery({
-  name: 'history', version: '1.0.0', clientScoped: false, allowedRoles: ['clerk'],
+  name: 'history', version: '1.0.0', callerScoped: false, allowedRoles: ['clerk'],
   description: 'Domain events, newest first. Pass the oldest seq you hold as before to read further back',
   params: { before: z.coerce.number().int().positive().optional() },
   output: z.array(z.object({ seq: z.number(), ts: z.string(), type: z.string(), payload: z.unknown() }).loose()),
@@ -167,7 +167,7 @@ import { z } from 'zod'
 import { readAttempts, readLedger, registerQuery } from '@sudoke/kernel'
 
 registerQuery({
-  name: 'attempts', version: '1.0.0', clientScoped: false, allowedRoles: ['clerk'],
+  name: 'attempts', version: '1.0.0', callerScoped: false, allowedRoles: ['clerk'],
   description: 'The latest attempts to write, successful or not, newest first',
   params: {},
   output: z.array(z.object({ ts: z.string(), payload: z.unknown() })),

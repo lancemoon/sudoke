@@ -97,7 +97,7 @@ async function judgeCall(def: QueryDefinition, identity: Identity, target: () =>
   let targetId: string | undefined
   if (targets) {
     targetId = await target()
-    if (targetId === undefined ? !def.clientScoped : !(await delegationTargetsCover(targetId, [...targets])))
+    if (targetId === undefined ? !def.callerScoped : !(await delegationTargetsCover(targetId, [...targets])))
       return outsideDelegation(
         identity,
         targetId === undefined

@@ -177,7 +177,7 @@ async function assemble(check: boolean) {
       name, description: 'd', example: 'e', allowedRoles: ['clerk'], scope: 'none', version: '1.0.0', input: payload, output: z.null(),
       execute: async (i: { id: string }) => (await hook(), { events: [{ type, aggregate_type: 'x', aggregate_id: i.id, payload: { id: i.id } }], result: null }),
     })
-  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', clientScoped: false, public: true, output: z.any(), handler: async () => (await hook(), kernel.db.prepare(`SELECT id FROM ${S}.items ORDER BY id`).all()) })
+  kernel.registerQuery({ name: 'items', description: 'd', version: '1.0.0', callerScoped: false, public: true, output: z.any(), handler: async () => (await hook(), kernel.db.prepare(`SELECT id FROM ${S}.items ORDER BY id`).all()) })
   kernel.registerUndoReadGate(async () => {})
   kernel.registerUndoPolicies(Object.fromEntries(['item.made', 'note.left'].map((t) => [t, { kind: 'unavailable' as const, code: 'undo.unavailable', reason: 'r' }])))
   kernel.sealRegistries()

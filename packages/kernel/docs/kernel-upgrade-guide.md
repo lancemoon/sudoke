@@ -3,11 +3,15 @@
 Newest first, from 0.15 on. What an app has to do is in [Upgrading](upgrading.md). Earlier versions, and the reasons behind 0.15 in full, are on the
 [page of 0.15.1](https://unpkg.com/@sudoke/kernel@0.15.1/docs/kernel-upgrade-guide.md).
 
-## 0.15.2 · infra 0.12.2 · identity 0.1.2 · mcp 0.1.2 · dev-checks 0.6.0
+## 0.16.0 · infra 0.13.0 · identity 0.2.0 · mcp 0.2.0 · dev-checks 0.6.0
 
-No behavior, revision or error code moves. Two kinds of app have something to do: one with a script `check:ui`, and one whose `delegation.issue` follows the example of an earlier
-guide.
+No behavior, revision or error code moves, and the database stays as it is. No caller is refused because of the upgrade.
 
+- **`clientScoped` of a query is called `callerScoped`**, with the same meaning, in definitions and in the catalog document. The kernel knows no business, and "client" was a word of
+  one. A definition with the old name does not compile, and does not boot. Whoever reads the field from the catalog reads the new name. Release manifests keep the old key in their
+  shapes, so they compare as before.
+- **`check:domain` no longer looks into the surface.** With `layoutChecks` it asked for a `case` per event type in `surface/main/src`. The [guide](domain-development-guide.md#4-events-and-projections) now
+  has the sentences in a record that the compiler checks.
 - **`check:ui` is gone from `@sudoke/dev-checks`**, and with it the rules on components, styles and layout in the [surface guide](surface-development-guide.md): those are for
   the app to choose. To go on with them, copy [`check-ui.mjs`](https://unpkg.com/@sudoke/dev-checks@0.5.0/check-ui.mjs), one file without dependencies, and the
   [guide of 0.15.1](https://unpkg.com/@sudoke/kernel@0.15.1/docs/surface-development-guide.md) into the app. Otherwise remove the script.

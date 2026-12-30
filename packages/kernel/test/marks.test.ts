@@ -285,7 +285,7 @@ test('a mark is published with the field it is on, and moves the revision of exa
     const execute = async () => ({ events: [], result: { v: '' } })
     kernel.registerCommand({ ...plain, name: 'a', input: on('input'), output: on('output'), execute })
     kernel.registerCommand({ ...plain, name: 'b', input: on(''), output: on(''), execute })
-    kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', clientScoped: false, params: { v: where === 'params' ? mark(z.string()) : z.string() }, output: z.any(), handler: async () => null })
+    kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', callerScoped: false, params: { v: where === 'params' ? mark(z.string()) : z.string() }, output: z.any(), handler: async () => null })
     kernel.sealRegistries()
     return [kernel.commandRevisionOf('a'), kernel.commandRevisionOf('b'), kernel.queryRevisionOf('q')]
   }

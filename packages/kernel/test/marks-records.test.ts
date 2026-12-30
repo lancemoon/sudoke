@@ -33,7 +33,7 @@ function seal(inputs: Record<string, Schema>, { params, output = z.null(), resul
   kernel.registerRoles(['clerk'])
   for (const [name, input] of Object.entries(inputs))
     kernel.registerCommand({ name, description: 'd', example: 'e', allowedRoles: ['clerk'], scope: 'none', version: '1.0.0', input, output, execute: async () => ({ events: [], result }) })
-  if (params) kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', clientScoped: false, params, output: z.any(), handler: async () => null })
+  if (params) kernel.registerQuery({ name: 'q', description: 'd', version: '1.0.0', callerScoped: false, params, output: z.any(), handler: async () => null })
   kernel.registerRefusalObserver((r) => void heard.push(r))
   kernel.sealRegistries()
 }

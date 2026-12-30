@@ -1,6 +1,6 @@
 {
   "name": "@sudoke/identity",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "SUDOKE identity — password login, user and agent tokens, and a password vault outside the ledger, for apps that keep their own accounts",
   "keywords": [
     "sudoke",
@@ -44,7 +44,7 @@
     "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts"
   },
   "peerDependencies": {
-    "@sudoke/kernel": "^0.15.0"
+    "@sudoke/kernel": "^0.16.0"
   },
   "dependencies": {
     "jose": "^5.9.6"

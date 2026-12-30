@@ -170,7 +170,7 @@ Not guaranteed:
 
 ## Versions
 
-While the version is 0.x, a minor bump may break and a patch never does. `^0.15.0` stays on 0.15.
+While the version is 0.x, a minor bump may break and a patch never does. `^0.16.0` stays on 0.16.
 
 Nothing tells an app that a new version is out. Ask with `npm outdated`, column `Latest`. Then read
 [Upgrading](https://unpkg.com/@sudoke/kernel/docs/upgrading.md) at that address, for what each version asks of an app:

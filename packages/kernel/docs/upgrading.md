@@ -20,14 +20,14 @@ copy of this page.
 
 | Package | Go to | |
 |---|---|---|
-| `@sudoke/kernel` | `^0.15.0` | |
-| `@sudoke/infra-sqlite` · `@sudoke/infra-postgres` | `^0.12.0` | in the same step as the kernel |
-| `@sudoke/identity` | `^0.1.0` | for apps that keep their own accounts. It moves with the kernel |
-| `@sudoke/mcp` | `^0.1.0` | for apps with an MCP server. It moves with the kernel |
+| `@sudoke/kernel` | `^0.16.0` | |
+| `@sudoke/infra-sqlite` · `@sudoke/infra-postgres` | `^0.13.0` | in the same step as the kernel |
+| `@sudoke/identity` | `^0.2.0` | for apps that keep their own accounts. It moves with the kernel |
+| `@sudoke/mcp` | `^0.2.0` | for apps with an MCP server. It moves with the kernel |
 | `@sudoke/dev-checks` | `^0.6.0` | a development dependency. Most of its tools need kernel 0.15 |
 | `zod` | `^4.6.7` | what the kernel asks for, and `@sudoke/mcp` as a peer |
 
-- **Run the newest patch.** A caret installs it: `^0.15.0` gives the latest 0.15.x. While the version is 0.x, a caret
+- **Run the newest patch.** A caret installs it: `^0.16.0` gives the latest 0.16.x. While the version is 0.x, a caret
   never crosses a minor, so an upgrade is always an edit of `package.json`.
 - **Raise all packages together.** Each of the others is made for one minor version of the kernel. npm refuses a new
   installation that mixes them (`ERESOLVE`). **In an app that is installed already npm may only warn**
@@ -40,8 +40,8 @@ copy of this page.
 
 | The app is on | To do |
 |---|---|
-| 0.15.x | Raise the packages. An app with a script `check:ui` removes it, or [keeps the file](kernel-upgrade-guide.md#0152--infra-0122--identity-012--mcp-012--dev-checks-060) in its own repository. An app whose `delegation.issue` answers an unmarked token marks it `secret(…)`. Nothing else changes |
-| 0.14 or older | Raise the packages to section 1, and do every row of the [checklist up to 0.15](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#2-checklist) from your version upward. **M** must be done, **O** is optional |
+| 0.15.x | Raise the packages, and rename `clientScoped` to `callerScoped` in every query. An app with a script `check:ui` removes it, or [keeps the file](kernel-upgrade-guide.md#0160--infra-0130--identity-020--mcp-020--dev-checks-060) in its own repository. An app whose `delegation.issue` answers an unmarked token marks it `secret(…)`. The database stays as it is, and no command revision moves |
+| 0.14 or older | Raise the packages to section 1, and do every row of the [checklist up to 0.15](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#2-checklist) from your version upward. Then the row above. **M** must be done, **O** is optional |
 
 That checklist is the page of 0.15.1, kept at that address. It also covers
 [going back to 0.14](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#going-back-to-014). What matters most in
@@ -86,7 +86,7 @@ has changed do not notice it: run Turborepo with `--force`.
 | `db:status` or `check:ledger` say that there is no connection, or that no request is running | the app has a connection only inside a request | [one line in `package.json`](https://unpkg.com/@sudoke/dev-checks/README.md#an-app-with-a-connection-per-request) |
 | every write answers `gate.contract_changed`, again and again | a client keeps its old catalog, or a default differs from server to server | read the catalog again; [defaults](domain-development-guide.md#schemas) |
 | an agent gets `query.delegation_denied` for everything it reads | its delegation has no `read:` entries | [add them](domain-development-guide.md#8-accounts-and-delegations) |
-| an agent reads single records and gets `query.delegation_denied` for lists | its delegation is limited to targets, and the list query has `clientScoped: false` | [filter in the handler, then say `true`](domain-development-guide.md#5-queries) |
+| an agent reads single records and gets `query.delegation_denied` for lists | its delegation is limited to targets, and the list query has `callerScoped: false` | [filter in the handler, then say `true`](domain-development-guide.md#5-queries) |
 | an undo answers `ok`, and the value is not the one the preview showed | the compensation command looks for the latest record by itself | [give it the sequence](undo-scope-guide.md#the-record-it-undoes-by-its-sequence) |
 | `check:ledger` stands still at "comparing the declared tables" | the app's storage port puts `tableActivity.observe` in a queue | [hand it on as it is](storage-port.md#a-wrapper-that-passes-every-call-through-something) |
 | every write on the copy is `gate.busy` after `check:ledger` was broken off | only its parent process was ended, and the child holds the write lane | end the child as well ([how](https://unpkg.com/@sudoke/dev-checks/README.md#checkledger)) |
