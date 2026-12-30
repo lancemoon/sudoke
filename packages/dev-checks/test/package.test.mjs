@@ -20,6 +20,6 @@ test('`files` lists every script and nothing that is not there, and the package 
 test('the README names every command', () => {
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8')
   const commands = ours.filter((f) => f.endsWith('.mjs') && readFileSync(join(ROOT, f), 'utf8').startsWith('#!'))
-  assert.equal(commands.length, 8)
+  assert.equal(commands.length, 7)
   for (const f of commands) assert.ok(readme.includes(`node_modules/@sudoke/dev-checks/${f}`), f)
 })

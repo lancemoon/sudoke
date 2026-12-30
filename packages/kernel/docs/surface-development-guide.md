@@ -1,114 +1,27 @@
 # Surface development guide
 
-Rules for the screens of an app: management pages, lists, dialogs. They know nothing about the business, so every new
-app starts from the same bar. How a surface talks to the kernel (REST, MCP, sign-in, sending contracts) is in the
-[integration guide](integration-guide.md); the MCP server is [`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md).
+What a screen on the kernel has to get right: refusals, warnings, wording and undo. Components, styles and layout are the
+app's own choice; the kernel asks nothing of them. How a surface talks to the kernel (REST, MCP, sign-in, sending
+contracts) is in the [integration guide](integration-guide.md); the MCP server is
+[`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md).
 
-- [0. Contract](#0-contract)
-- [Controls and styles](#controls-and-styles)
-- [Rules R1–R18](#rules)
+- [Refusals and warnings](#refusals-and-warnings)
+- [Words on the screen](#words-on-the-screen)
 - [Undo screens](#undo-screens)
-- [Addresses](#addresses)
 - [Routes you write by hand](#routes-you-write-by-hand)
-- [Before you commit](#before-you-commit)
 
-## 0. Contract
+## Refusals and warnings
 
-Four rules without exceptions:
+- **Show `reason` as it is, and decide by `code` and `recovery.action`.** What each recovery asks of a client is in the
+  [integration guide](integration-guide.md#2-the-client).
+- **Ask before destructive work.** The gate refuses once with a warning (`canForce`). Show what disappears, what stays
+  and how to get it back. The confirmed request is the same input with `force: true`.
+- **Without `canForce`, offer no way to force it.** `force: true` does not override such a refusal.
 
-1. **Controls come from `@/components/ui/*`.** No raw `<button>`, `<select>` or `<table>`, no modal built from `<div>`s.
-2. **A missing component is added, not built**: `npx shadcn@latest add <name>`. A custom widget that is not a control,
-   such as a matrix cell, may be built by hand with semantic tokens. Where a raw element is really needed, mark the
-   line: `/* check:ui-allow: reason */`.
-3. **Sizes, spacing and looks follow the official shadcn documentation.** This guide sets no numbers.
-4. **A screen the planner described starts from its one-page spec.** Screens without a spec are yours to design.
+## Words on the screen
 
-`npm run check:ui` checks the mechanical part ([setup](domain-development-guide.md#11-checking-your-work)).
-
-## Controls and styles
-
-| Don't | Do |
-|---|---|
-| `<button className="h-6 px-2 text-xs">Save</button>` | `<Button size="sm">Save</Button>` |
-| `<button className="p-1"><ChevronRight /></button>` | `<Button variant="ghost" size="icon"><ChevronRight /></Button>` |
-| `<select className="border px-2">…</select>` | `<Select><SelectTrigger><SelectValue /></SelectTrigger>…</Select>` |
-| `<table className="w-full">…</table>` | `<Table><TableHeader>…</TableHeader>…</Table>` |
-| `<div className="fixed inset-0 bg-black/50">…` | `<Dialog open={open} onOpenChange={setOpen}>…</Dialog>` |
-| a toast, popover or tabs assembled from `<div>`s | `npx shadcn@latest add popover` |
-| `<Button size="sm" className="h-6 w-14">` | `<Button size="sm">` — sizes come from the variants |
-| `text-red-600` · `bg-[#ff4d5e]` | `text-destructive` — colors are semantic tokens |
-| `text-13` (a font token of your own) | `text-sm` — standard tokens |
-| `style="margin-top: 8px"` | `className="mt-2"` |
-
-## Rules
-
-### R1. Creating happens in a dialog
-Put `[+ Add]` in the toolbar and open a dialog. A form that is always visible competes with the list. Fields follow the
-order of the table's columns, and the first one has the focus.
-
-### R2. Editing a row happens in a dialog
-Inputs inside table cells change row heights and break down with a second field. Only one-click changes, such as a
-toggle or a choice, act at once.
-
-### R3. At most two actions per row
-The rest goes into the `⋯` menu at the end of the row. Deleting sits in the menu, in the destructive style.
-
-### R4. Rare features go to a second screen
-Restoring or splitting a merge belongs on the history page or in an accordion, not in permanent view.
-
-### R5. Dialogs are accessible
-Esc closes, a close button is visible, the focus stays inside and returns to the trigger, and no dialog opens another.
-The shadcn `Dialog` does all of this; do not build your own.
-
-### R6. Destructive work asks first
-The gate refuses once with a warning (`canForce`). The dialog says what disappears, what stays and how to get it back.
-The confirmed request carries `force: true`.
-
-### R7. Tables are the standard ones
-Sizes and fonts as shipped. A page that still has a raw `<table>` moves to `ui/Table` when you touch it; `check:ui`
-counts the rest as debt.
-
-### R8. Say it without a column
-What the indentation already shows needs no "level" column. An inactive name is muted, with a tooltip, instead of having
-a status column. Long raw data becomes one sentence, with the original in the tooltip.
-
-### R9. Inactive things are behind a switch
-Put a `[Hide inactive]` toggle in the toolbar. Hiding a parent hides everything below it.
-
-### R10. Every page has the same skeleton
-Title row → toolbar → table → pagination. The title row holds the title and one sentence. In the toolbar the filters are
-on the left and the main action is on the right. Hints are muted text under the toolbar. Dates include the year.
-
-### R11. Spacing comes from the structure
-Use component defaults and the Tailwind rhythm. Change spacing on the wrapper, not with margins on single elements.
-
-### R12. Sizes and fonts come from the scale
-Control sizes are the `size` variants, without `h-*`. Controls on one line share one variant, or the line is crooked.
-Fonts are the standard tokens: `twMerge` takes a custom `text-*` token for a color and drops it.
-
-### R13. Colors are semantic tokens
-Never the palette, never a hex value.
-
-### R14. Repeated values are quiet
-When 24 of 25 rows say "domestic", that is muted text. Badges are for the few things that must stand out: the one
-overseas client.
-
-### R15. The component base is shadcn/ui
-Looks, variants and accessibility follow the official site. The theme is the token set from its create page. A size the
-variants lack becomes a new `size` variant, not a `className`.
-
-### R16. Page shells start from the official Blocks
-Sidebar, dashboard and login keep the structure and spacing of the official examples. Build by hand only what no Block
-has.
-
-### R17. One table assigns fonts and spacing to roles
-Decide once, for the whole app, which standard token a page title, a section title and body text use, and how pages are
-spaced. Screens that decide for themselves drift apart.
-
-### R18. Text is written for the person using the screen
-Write in their language, about what the feature does for them. Keep request codes, inner workings (ledger, gate,
-command, event, projection, delegation token) and how the project is run off the screen. Design documents are not screen
-text; rewrite their sentences.
+Write for the person using the screen, in their language, about what the feature does for them. Keep request codes and
+inner workings (ledger, gate, command, event, projection, delegation token) off the screen.
 
 ## Undo screens
 
@@ -127,10 +40,6 @@ What undo does and which events have it: [undo scope guide](undo-scope-guide.md)
   again and ask again.
 - **Offer one way to the same result.** If a restore command has its own button, do not show the undo flow beside it.
   Not every row has an undo button.
-
-## Addresses
-
-A page about one thing is singular (`/client`), a list is plural (`/clients`).
 
 ## Routes you write by hand
 
@@ -181,30 +90,3 @@ export async function contractRoute(request: Request): Promise<Response> {
   target; only the gate judges a call. A refusal of your own route leaves no record.
 
 What each function takes: [reference](reference.md#surface-tools).
-
-## Before you commit
-
-`npm run check:ui` finds the first five:
-
-- [ ] no raw `<button>` or `<select>` outside `components/ui`
-- [ ] no raw `<table>` in new code
-- [ ] no `style="…"`
-- [ ] no color as a hex value
-- [ ] no font tokens of your own
-- [ ] missing components were added, not built; exceptions carry `check:ui-allow: reason`
-- [ ] pages follow the skeleton (R10), sizes come from variants (R12)
-- [ ] every text reads well to someone who has never seen the code (R18)
-
-## Where the rules come from
-
-- R1 · R2: [Modal and nonmodal dialogs](https://www.nngroup.com/articles/modal-nonmodal-dialog),
-  [Atlassian modal dialog](https://atlassian.design/components/modal-dialog),
-  [Modals versus inline actions](https://rakibulism.medium.com/choosing-modals-over-inline-actions-a-ux-case-study-on-table-complexity-2552ee168b5c)
-- R3: [Carbon data table](https://www.carbondesignsystem.com/building-blocks/core/components/data-table),
-  [Carbon menu buttons](https://www.carbondesignsystem.com/building-blocks/core/components/menu-buttons),
-  [Contextual menus](https://www.nngroup.com/articles/contextual-menus-guidelines)
-- R4 · R9: [Progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure)
-- R5: [WAI-ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal)
-- R7: [Carbon data table](https://www.carbondesignsystem.com/building-blocks/core/components/data-table),
-  [Ant Design table](https://ant.design/components/table)
-- R8: [How users read on the web](https://www.nngroup.com/articles/how-users-read-on-the-web/)

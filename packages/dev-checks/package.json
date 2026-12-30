@@ -1,8 +1,8 @@
 {
   "name": "@sudoke/dev-checks",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
-  "description": "SUDOKE development checks — check-app (the assembled app and what is installed beside it), check-ledger (translations, declared tables and rebuilds over a real ledger), db-status (is the database ready, and which statements make it so), collect-lines (what a test run makes the kernel complain about), check-domain, check-ui, and catalog-dump and catalog-view (everything an app registered, as JSON and as a one-file HTML viewer); zero-dependency scripts run from the app root",
+  "description": "SUDOKE development checks — check-app (the assembled app and what is installed beside it), check-ledger (translations, declared tables and rebuilds over a real ledger), db-status (is the database ready, and which statements make it so), collect-lines (what a test run makes the kernel complain about), check-domain, and catalog-dump and catalog-view (everything an app registered, as JSON and as a one-file HTML viewer); zero-dependency scripts run from the app root",
   "keywords": [
     "sudoke",
     "checks",
@@ -32,7 +32,6 @@
     "collect-lines.mjs",
     "check-domain.mjs",
     "check-domain-helpers.mjs",
-    "check-ui.mjs",
     "catalog-dump.mjs",
     "catalog-view.mjs",
     "catalog-viewer.html"

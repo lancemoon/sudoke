@@ -79,6 +79,16 @@ test('an agent acts within its delegation, until it is revoked', async () => {
   assert.equal(await identityFromToken(`Bearer ${issued.result.token}`), null)
 })
 
+test('the token of a delegation is answered once: neither a resend nor any table has it', async () => {
+  const send = () => run('delegation.issue', { name: 'once', scopes: ['read:clients'], days: 1, requestKey: 'issue-once' }, mina)
+  const first = await send()
+  const again = await send()
+  assert.ok(first.result.token)
+  assert.deepEqual([again.ok, again.replayed, again.result.id, again.result.token, again.omitted], [true, true, first.result.id, undefined, ['token']])
+  const kept = JSON.stringify([await db.prepare('SELECT * FROM idempotency').all(), await db.prepare('SELECT * FROM events').all(), await db.prepare('SELECT * FROM attempts').all()])
+  assert.ok(!kept.includes(first.result.token))
+})
+
 test('a password changes with its command, not through an agent, and is recorded nowhere', async () => {
   const issued = await run('delegation.issue', { name: 'bot', scopes: ['*'], days: 1 }, joon)
   const agent = (await identityFromToken(`Bearer ${issued.result.token}`))!

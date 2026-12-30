@@ -15,10 +15,10 @@ What the kernel, the domain and the surfaces each do, and why they are separate.
 
 ## 1. In three sentences
 
-1. **The kernel has the procedure and does not know the business.** It holds the nine-stage gate, the ledger, the replay, and two open
-   questions an app answers: who may do this, and how a fact changes the read tables.
-2. **The domain defines the business and answers those questions** with commands, transition tables, policies and projection rules. A new app
-   is a new domain.
+1. **The kernel has the procedure and does not know the business.** It holds the nine-stage gate, the ledger, the replay, and three open
+   questions an app answers: who is calling, may they do this, and how a fact changes the read tables.
+2. **The domain defines the business** with commands, transition tables, policies and projection rules, and so answers the last two. The first
+   is answered by the app's accounts. A new app is a new domain.
 3. **Surfaces are free, outside.** Screen or tool, made by a person or by a coding agent. AI agents work at the same counter as people; there
    is no special way in, and that is what makes them safe.
 
@@ -37,8 +37,9 @@ bank's regulations. Branches, apps and AI assistants are customers at the same c
 
 ### 3.1 Kernel
 
-The npm package `@sudoke/kernel`. It leaves two questions open:
+The npm package `@sudoke/kernel`. It leaves three questions open:
 
+- **"Who is this id now?"** The app's accounts answer: the package `@sudoke/identity`, or the app's own code.
 - **"May this request go ahead?"** The app's policy answers.
 - **"How does this fact change the read tables?"** The projection rules answer.
 
@@ -49,7 +50,7 @@ The kernel asks and carries out the answer. It does not know the storage engine 
 |---|---|---|
 | **Gate** (the counter) | the only way in for a write | a refusal is a result too, with the reason and what to do next |
 | **Ledger** (events) | records what happened, in order | no row is removed or reordered. Personal content can be emptied by a command made for it, and the ledger says so. Only registered formats get in |
-| **Projection** (the passbook) | carries events into the read tables | can be rebuilt from the ledger at any time |
+| **Projection** (the passbook) | carries events into the read tables | can be rebuilt from the ledger at any time. A table that also holds other things is declared as an exception, with the reason |
 | **Policy** | asks the domain whether this person may do this to this target | no answer means no |
 | **Registry** | holds commands, queries, transition tables, event formats, error codes | the catalog, REST and MCP come from it. A surface keeps no list of its own |
 
@@ -61,8 +62,8 @@ It lives in the app's repository, and is the only layer a new app writes anew.
 |---|---|---|
 | **Command** | one thing that can be written: input, output, description, roles, examples, possible errors | one per file. An event about something that disappears carries a snapshot, so that it can be brought back |
 | **Query** | one thing that can be read | reading is free but has a contract. An agent gets only the rows of its delegation; before login, only what is allowed there |
-| **App policy** | decides whose scope a target is in | answers the kernel's first question |
-| **Projection rule** | says how an event changes the read tables | answers the second |
+| **App policy** | decides whose scope a target is in | answers "may this request go ahead?" |
+| **Projection rule** | says how an event changes the read tables | answers "how does this fact change the read tables?" |
 | **Transition table** | lists the ways a state can go | published, so that an agent knows what can come next |
 
 **The catalog is a living specification.** What can be done, which values it needs, which refusals it can give, where a state can go: all of it
@@ -76,7 +77,8 @@ The kernel and the domain do not know each other. One function of the app puts t
 assembly      →  knows both the kernel and the domain (the only one)
 domain        →  knows the kernel only
 kernel        →  does not know the domain
-surface       →  imports no code; it talks over HTTP and MCP
+REST and MCP  →  part of the app; they know the kernel's public API only
+surface       →  imports no code that runs; it talks over HTTP and MCP
 ```
 
 It registers the storage first, then the business, then seals. Sealing checks the whole for contradictions, so an app whose guidance
@@ -146,13 +148,14 @@ With `requestKey`, which makes a resend safe, this becomes a conversation that s
 
 ## 6. Design rules
 
-1. **Every write passes the gate.** Seed data too. The one exception is creating the first account.
+1. **Every business write passes the gate.** Seed data too. Outside it are only the first account, tables declared as outside the ledger (a
+   password vault, a mail queue), and the operator's cleaning of old stored results.
 2. **Every refusal has a next action and a registered code.**
 3. **What is hard to undo is refused once, and runs when confirmed.**
 4. **Surfaces come from the catalog.** A new command appears in REST and MCP by itself.
 5. **Reading is free but has a contract.**
 6. **Undo is a new write, not a rewind.** It runs a compensating command that passes the same gate; the past stays.
-7. **Every attempt is recorded**, and people and agents are told apart.
+7. **Every attempt to write by a known caller is recorded**, refused ones too, and people and agents are told apart.
 8. **The catalog has a version.** Additions are minor, removals and changes major.
 9. **A feature starts from a request form.** Actions become commands, results events, steps transition tables, rules checks
    ([domain guide](../../packages/kernel/docs/domain-development-guide.md)).

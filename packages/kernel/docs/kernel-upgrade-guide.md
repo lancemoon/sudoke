@@ -3,10 +3,16 @@
 Newest first, from 0.15 on. What an app has to do is in [Upgrading](upgrading.md). Earlier versions, and the reasons behind 0.15 in full, are on the
 [page of 0.15.1](https://unpkg.com/@sudoke/kernel@0.15.1/docs/kernel-upgrade-guide.md).
 
-## 0.15.2 · infra 0.12.2 · identity 0.1.2 · mcp 0.1.2 · dev-checks 0.5.1
+## 0.15.2 · infra 0.12.2 · identity 0.1.2 · mcp 0.1.2 · dev-checks 0.6.0
 
-Nothing to change in an app: no behavior, revision or error code moves.
+No behavior, revision or error code moves. Two kinds of app have something to do: one with a script `check:ui`, and one whose `delegation.issue` follows the example of an earlier
+guide.
 
+- **`check:ui` is gone from `@sudoke/dev-checks`**, and with it the rules on components, styles and layout in the [surface guide](surface-development-guide.md): those are for
+  the app to choose. To go on with them, copy [`check-ui.mjs`](https://unpkg.com/@sudoke/dev-checks@0.5.0/check-ui.mjs), one file without dependencies, and the
+  [guide of 0.15.1](https://unpkg.com/@sudoke/kernel@0.15.1/docs/surface-development-guide.md) into the app. Otherwise remove the script.
+- **Mark the token of `delegation.issue` as secret**: `token: secret(z.string())` in its output, as the [guide](domain-development-guide.md#8-accounts-and-delegations) now
+  shows. The earlier example left it unmarked, so a request with a `requestKey` keeps the token in the stored result, in plain text.
 - Every package is under the [Apache License 2.0](https://unpkg.com/@sudoke/kernel/LICENSE), and its page on npm links the repository.
 - The documentation describes the present state. Steps for apps on 0.14 or older are kept at the address of 0.15.1.
 

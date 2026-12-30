@@ -200,9 +200,9 @@ server, or has none, does not install it.
 
 ## 5. Authenticating callers yourself
 
-The kernel checks no password and no token. It asks one question, "who is this id now", and the app registers what
-answers it. `@sudoke/identity` is one answer. An app whose accounts live in an identity provider writes its own and does
-not install that package.
+The kernel checks no password and no token. About a caller it asks one question, "who is this id now", and the app
+registers what answers it. `@sudoke/identity` is one answer. An app whose accounts live in an identity provider writes
+its own and does not install that package.
 
 **Accounts stay where they are.** Register an identity source that reads the provider's:
 

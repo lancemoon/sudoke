@@ -11,7 +11,6 @@ Every command runs from the **app root**.
 | `db-status.mjs` | is the database ready for this version, and if not, which statements make it so | 0.15 or later |
 | `collect-lines.mjs` | runs a test of yours and fails when the kernel had to refuse a write of a hook meanwhile | any version; the lines come from 0.15 on |
 | `check-domain.mjs` | finds SQL on the kernel's tables in the domain code; on request, checks the guide's folder layout too | any version |
-| `check-ui.mjs` | checks the screen conventions | any version |
 | `catalog-dump.mjs` | writes everything an app registered as one JSON file | 0.11.1 or later |
 | `catalog-view.mjs` | bundles the JSON of one or more apps into a one-file HTML viewer | 0.11.1 or later |
 
@@ -28,7 +27,6 @@ Add the scripts to the app's `package.json`:
   "db:status": "node node_modules/@sudoke/dev-checks/db-status.mjs",
   "collect:lines": "node node_modules/@sudoke/dev-checks/collect-lines.mjs -- npm run smoke",
   "check:domain": "node node_modules/@sudoke/dev-checks/check-domain.mjs",
-  "check:ui": "node node_modules/@sudoke/dev-checks/check-ui.mjs",
   "catalog:dump": "node node_modules/@sudoke/dev-checks/catalog-dump.mjs --out catalog.json",
   "catalog:view": "node node_modules/@sudoke/dev-checks/catalog-view.mjs catalog.json --out catalog.html"
 }
@@ -271,17 +269,6 @@ If a table is not the kernel's but **your app's own table of the same name in an
 - Several commands in one file are only reported, with `⚠️`. With `--strict` they fail too.
 - Event types without a projection rule are not looked for here. The seal refuses such an app, and `check:app` shows it
   without a deployment.
-
-## check:ui
-
-Checks the screens against the
-[surface development guide](https://unpkg.com/@sudoke/kernel/docs/surface-development-guide.md). In an app root (a
-folder with `src/domain`) it reads `surface/main/src`; anywhere else, such as inside a surface package, it reads `src`.
-`components/ui` is skipped.
-
-- Fails: raw `<button>` and `<select>`, `style="…"`, hex colors, font tokens of your own.
-- Debt, reported only (fails with `--strict`): raw `<table>`.
-- Where an exception is really needed, write `check:ui-allow: reason` on that line.
 
 ---
 

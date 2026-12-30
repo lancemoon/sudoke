@@ -152,8 +152,9 @@ database, and shows everything the app registered on one HTML page.
 
 - **All or nothing.** A write is applied whole or not at all: events, read tables, the stored result and the audit
   record.
-- **An append-only ledger.** No entry is deleted or reordered. Undo is a new, linked write. The read tables can be
-  rebuilt from the ledger alone. Personal content can be erased from an entry, by a command that is recorded itself.
+- **An append-only ledger.** No entry is deleted or reordered. Undo is a new, linked write. The tables in
+  `initTables` can be rebuilt from the ledger alone. Personal content can be erased from an entry, by a command that is
+  recorded itself.
 - **Safe resends.** A resend with the same `requestKey` answers the stored result and runs nothing.
 - **Rights at the moment of execution**, for resends and undo too.
 - **Contracts that hold.** An event or a result that breaks its declared contract never commits.

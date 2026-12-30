@@ -20,7 +20,7 @@ Only **what a screen shows and how it behaves**. Ask yourself: *would this have 
 | Leave out | Because |
 |---|---|
 | actions and rules of the business | they belong in a [feature request](feature-request-guide.md) |
-| colors, pixels, components | the standard components of the [surface guide](../../../packages/kernel/docs/surface-development-guide.md) decide. Names such as table, card, chart, select, dialog are fine |
+| colors, pixels, components | the app's own design decides. Names such as table, card, chart, select, dialog are fine |
 
 One exception: say what a number means ("active customers = …") next to the card that shows it. It is moved to a feature request on arrival, because every screen and agent has to
 show the same number.
@@ -75,7 +75,7 @@ The fictional bank of the [feature request examples](feature-request-guide.md#4-
 
 | Field | Used for |
 |---|---|
-| Screen | one screen. Menu, name and address follow the [surface guide](../../../packages/kernel/docs/surface-development-guide.md) |
+| Screen | one screen, with its name, menu entry and address |
 | Purpose | its title and help text |
 | Contents | what fills it. Data comes from queries; a query that is missing becomes a feature request |
 | Rules | states and behavior. "Who sees it" becomes the right to read and the menu |

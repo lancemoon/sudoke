@@ -24,7 +24,7 @@ copy of this page.
 | `@sudoke/infra-sqlite` · `@sudoke/infra-postgres` | `^0.12.0` | in the same step as the kernel |
 | `@sudoke/identity` | `^0.1.0` | for apps that keep their own accounts. It moves with the kernel |
 | `@sudoke/mcp` | `^0.1.0` | for apps with an MCP server. It moves with the kernel |
-| `@sudoke/dev-checks` | `^0.5.0` | a development dependency. Most of its tools need kernel 0.15 |
+| `@sudoke/dev-checks` | `^0.6.0` | a development dependency. Most of its tools need kernel 0.15 |
 | `zod` | `^4.6.7` | what the kernel asks for, and `@sudoke/mcp` as a peer |
 
 - **Run the newest patch.** A caret installs it: `^0.15.0` gives the latest 0.15.x. While the version is 0.x, a caret
@@ -40,7 +40,7 @@ copy of this page.
 
 | The app is on | To do |
 |---|---|
-| 0.15.x | Raise the packages. Nothing in the app changes |
+| 0.15.x | Raise the packages. An app with a script `check:ui` removes it, or [keeps the file](kernel-upgrade-guide.md#0152--infra-0122--identity-012--mcp-012--dev-checks-060) in its own repository. An app whose `delegation.issue` answers an unmarked token marks it `secret(…)`. Nothing else changes |
 | 0.14 or older | Raise the packages to section 1, and do every row of the [checklist up to 0.15](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#2-checklist) from your version upward. **M** must be done, **O** is optional |
 
 That checklist is the page of 0.15.1, kept at that address. It also covers
@@ -113,7 +113,7 @@ Read https://unpkg.com/@sudoke/kernel/docs/upgrading.md first, and follow it. Th
 node_modules/@sudoke/kernel/docs/ ends at the version that is installed: use it only after raising the packages.
 
 1. Work on a new branch. Run the app's own checks before changing anything (typecheck, tests, and check:domain,
-   check:ui, smoke where the app has them) and note what already fails. After raising the packages, add check:app
+   smoke where the app has them) and note what already fails. After raising the packages, add check:app
    and collect:lines of @sudoke/dev-checks and use them as you go.
 2. Find the current versions with `npm ls @sudoke/kernel @sudoke/infra-sqlite @sudoke/infra-postgres
    @sudoke/identity @sudoke/mcp @sudoke/dev-checks`. Raise every @sudoke package the app uses in one step to

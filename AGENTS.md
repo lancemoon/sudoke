@@ -29,7 +29,7 @@ packages/infra-postgres    storage: any Postgres (sql/kernel-schema.sql is gener
 packages/identity          login, tokens, first account, password vault. Uses the kernel's public API only; the kernel does not know it
 packages/mcp               the MCP surface: makes tools from the registry. Uses the public API only; the MCP SDK is here and nowhere else
 packages/dev-checks        tools an app runs: check-app, check-ledger, db-status, catalog-dump, catalog-view look at the assembled app, collect-lines gathers standard error of
-                           tests, check-domain and check-ui read the source (no dependencies)
+                           tests, check-domain reads the source (no dependencies)
 scripts/packages.json      the list of packages, in this one place. Its order is the order of dependency and publishing (package-list test)
 scripts/                   each-package (runs in that order), check-pack (files of a package), check-dist (runs the packages as a consumer), try-in-app (tries them in an app)
 docs/concept/              why, what, and by which principles. kernel-principles.md judges changes to the kernel; roadmap.md lists what it does not do and when to look again

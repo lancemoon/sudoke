@@ -18,7 +18,7 @@ no, it is about a screen.
 
 | Leave out | Because |
 |---|---|
-| login, accounts, delegation, audit, history | every app has these from the common base |
+| login, accounts, delegation, audit, history | these are set up once for the whole app, not per feature |
 | buttons, layout, input steps, reading files | the business is the same with any screen, or with none. To specify a screen, use the [screen form](ui-request-guide.md) |
 | data structures, APIs, storage | developers decide these when they translate the request |
 

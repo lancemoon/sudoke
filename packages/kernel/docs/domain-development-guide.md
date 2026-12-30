@@ -21,14 +21,15 @@ one small app. The kernel's tests assemble and run them as they stand, so you ca
 1. **Every write is a command.** `execute` returns events and changes nothing itself. The kernel applies your
    projection rules and records the audit in the same transaction.
 2. **A refusal is a `GateError` with a registered code**, never a plain `Error`.
-3. **One file, one command**: `commands/<object>/<verb>.ts`. The name is the path: `client.setRegion` is in
-   `commands/client/setRegion.ts`.
+3. **An addition has all its parts**: the definition, its line in the registry, and a test that shows one success and one
+   refusal. A new event type also has a contract, a projection rule and an undo answer.
 4. **A new command starts from a one-page request**, not from code.
-5. **An addition has all its parts**: the definition, its line in the registry, its line in both surface maps, and a test
-   that shows one success and one refusal. A new event type also has a contract, a projection rule, an undo answer and a
-   history summary.
+5. **One file, one command**: `commands/<object>/<verb>.ts`. The name is the path: `client.setRegion` is in
+   `commands/client/setRegion.ts`.
 
-`npm run check:app` and `npm run check:domain` find missing parts ([§11](#11-checking-your-work)).
+The first three are the kernel's rules. The last two are the way this guide works, and so is its layout
+([§2](#2-the-files-of-a-domain)), which adds two parts: a line in both surface maps, and a history summary for a new
+event type. `npm run check:app` and `npm run check:domain` find missing parts ([§11](#11-checking-your-work)).
 
 ## 1. From a request to a command
 
@@ -952,7 +953,7 @@ A command that creates an account calls `setPassword` the same way and answers a
 <!-- runnable: src/domain/commands/delegation/issue.ts -->
 ```ts
 import { z } from 'zod'
-import type { CommandDefinition } from '@sudoke/kernel'
+import { secret, type CommandDefinition } from '@sudoke/kernel'
 import { issueDelegationToken } from '@sudoke/identity'
 
 const input = z.object({
@@ -960,7 +961,7 @@ const input = z.object({
   scopes: z.array(z.string().min(1)).max(20).describe("what it may do: 'client.setRegion' or 'client.setRegion:<client id>', and what it may read: 'read:clients' or 'read:clients:<client id>'"),
   days: z.number().int().min(1).max(365).describe('valid for this many days'),
 }).strict()
-const output = z.object({ id: z.uuid(), token: z.string().describe('shown once — it is not stored'), expiresAt: z.string() }).strict()
+const output = z.object({ id: z.uuid(), token: secret(z.string()).describe('shown once — it is not stored'), expiresAt: z.string() }).strict()
 
 export const delegationIssue: CommandDefinition<z.infer<typeof input>, z.infer<typeof output>> = {
   name: 'delegation.issue',
@@ -1015,8 +1016,9 @@ export const delegationRevoke: CommandDefinition<z.infer<typeof input>, null> = 
 }
 ```
 
-The token is part of the result. Send calls like `delegation.issue` without a `requestKey`: a stored result would keep the
-token in plain text.
+The token is answered once. It is marked with `secret(…)`, so it is in no stored result, and a resend with the same
+`requestKey` answers `omitted: ['token']` instead. If the first answer was lost, revoke that delegation and issue a new
+one.
 
 ## 9. Undo
 
@@ -1136,7 +1138,6 @@ npm install -D @sudoke/dev-checks
   "check:app": "node node_modules/@sudoke/dev-checks/check-app.mjs",
   "collect:lines": "node node_modules/@sudoke/dev-checks/collect-lines.mjs -- npm run smoke",
   "check:domain": "node node_modules/@sudoke/dev-checks/check-domain.mjs",
-  "check:ui": "node node_modules/@sudoke/dev-checks/check-ui.mjs",
   "catalog:dump": "node node_modules/@sudoke/dev-checks/catalog-dump.mjs --out catalog.json",
   "catalog:view": "node node_modules/@sudoke/dev-checks/catalog-view.mjs catalog.json --out catalog.html"
 },
@@ -1148,7 +1149,6 @@ npm install -D @sudoke/dev-checks
 | `check:app` | assembles the app in a temporary folder: does it boot, what does the kernel remark on, is there one kernel and one zod? |
 | `collect:lines` | runs your smoke test and fails when the kernel reported a defect in the app's code, such as a hook that tried to write, even if the hook hid the refusal |
 | `check:domain` | reads the sources: does anything touch the kernel's tables directly? With `layoutChecks` also: is every command where its name says, in the registry and in the surface maps, and has every event type a history summary? |
-| `check:ui` | checks the screens against the [surface guide](surface-development-guide.md) |
 | `catalog:dump` | writes everything the app registers as JSON. Commit the file, and every change of a contract shows up in the diff |
 | `catalog:view` | turns that file into a page |
 
@@ -1194,4 +1194,4 @@ assert.deepEqual(await verifyTableGroups({ rowsOf: (table) => db.prepare(`SELECT
 | `SELECT … FROM events` | `readDomainEventsAfter(seq, { aggregateIds: [id] })` |
 | a second command that does almost the same | one command whose rules say when it applies |
 | rename a deployed command | add the new one, mark the old one `deprecated` |
-| an undo-only command | declare the existing command as the compensation |
+| an undo-only command where an ordinary one can do it | declare the existing command as the compensation |

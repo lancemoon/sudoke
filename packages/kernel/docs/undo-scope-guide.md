@@ -52,8 +52,9 @@ everything again".
 
 - **If it reads the record it undoes, give it the sequence of that record as an input**
   ([why](#the-record-it-undoes-by-its-sequence)).
-- Use the command that exists: `item.rename` to rename back, `item.move` to move back. Never create a command or an event
-  type only for undo, unless the target is gone and no ordinary command can bring it back.
+- Use the command that exists: `item.rename` to rename back, `item.move` to move back. Create a command or an
+  event type only for undo when no ordinary command can do it: the target is gone, or the old value is too large or too
+  internal to be an input.
 - If people can also run such a restore command directly, the handler has to notice that the thing already exists again. The
   kernel only counts compensations that went through undo.
 - Never remove a compensation command from the app. Results of earlier undos could no longer be proven and would be refused.
