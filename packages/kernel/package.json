@@ -1,0 +1,59 @@
+{
+  "name": "@sudoke/kernel",
+  "version": "0.15.2",
+  "description": "SUDOKE kernel — the 9-stage command gate, ledger, registries and async storage port behind every sudoke app",
+  "keywords": [
+    "sudoke",
+    "command-gate",
+    "event-sourcing",
+    "cqrs",
+    "audit-log",
+    "idempotency",
+    "undo",
+    "ai-agents"
+  ],
+  "license": "Apache-2.0",
+  "author": "The SUDOKE Authors",
+  "homepage": "https://github.com/lancemoon/sudoke/tree/main/packages/kernel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lancemoon/sudoke.git",
+    "directory": "packages/kernel"
+  },
+  "bugs": {
+    "url": "https://github.com/lancemoon/sudoke/issues"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "docs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@sudoke/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts",
+    "validate:releases": "node --import tsx scripts/validate-release-manifest.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

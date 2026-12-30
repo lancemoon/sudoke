@@ -1,0 +1,23 @@
+{
+  "name": "sudoke",
+  "description": "SUDOKE — Surface · Domain · Kernel: an execution base for apps that people and AI agents use through the same gate",
+  "license": "Apache-2.0",
+  "author": "The SUDOKE Authors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lancemoon/sudoke.git"
+  },
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "node scripts/each-package.mjs build --typescript",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:kernel": "node scripts/each-package.mjs test",
+    "try-in-app": "node scripts/try-in-app.mjs",
+    "check-pack": "node scripts/check-pack.mjs",
+    "check-dist": "node scripts/check-dist.mjs"
+  }
+}

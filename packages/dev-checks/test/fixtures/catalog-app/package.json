@@ -1,0 +1,7 @@
+{
+  "name": "catalog-fixture-app",
+  "version": "1.2.3",
+  "private": true,
+  "type": "module",
+  "sudoke": { "dataDirEnv": "FIX_DATA_DIR" }
+}

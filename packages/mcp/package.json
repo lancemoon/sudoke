@@ -1,0 +1,58 @@
+{
+  "name": "@sudoke/mcp",
+  "version": "0.1.2",
+  "description": "SUDOKE MCP surface — an MCP server whose tools come from the commands and queries registered in the kernel",
+  "keywords": [
+    "sudoke",
+    "mcp",
+    "model-context-protocol",
+    "ai-agents"
+  ],
+  "license": "Apache-2.0",
+  "author": "The SUDOKE Authors",
+  "homepage": "https://github.com/lancemoon/sudoke/tree/main/packages/mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lancemoon/sudoke.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/lancemoon/sudoke/issues"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@sudoke/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@sudoke/kernel": "^0.15.0",
+    "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1"
+  },
+  "devDependencies": {
+    "@sudoke/infra-sqlite": "*",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

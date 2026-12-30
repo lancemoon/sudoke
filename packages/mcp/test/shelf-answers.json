@@ -1,0 +1,608 @@
+{
+  "lists": {
+    "keeper": [
+      {
+        "name": "cmd_book_add",
+        "description": "[keeper] Add a book",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^b\\d+$",
+              "description": "b and a number"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "as on the cover"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "novel",
+                "essay"
+              ]
+            },
+            "pages": {
+              "default": 1,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "labels": {
+              "default": [],
+              "description": "shown on the spine",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "origin": {
+              "type": "object",
+              "properties": {
+                "country": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 2
+                },
+                "year": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "country",
+                "year"
+              ],
+              "additionalProperties": false
+            },
+            "signed": {
+              "title": "Signed copy",
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "unknown"
+                }
+              ]
+            },
+            "dryRun": {
+              "description": "true validates stages 1-7 only, without executing (pre-check)",
+              "type": "boolean"
+            },
+            "requestKey": {
+              "description": "Idempotency key for retries — resending the same key with the same request returns the stored result",
+              "type": "string",
+              "maxLength": 100
+            },
+            "contract": {
+              "description": "the command contract this call was built against (commandVersion·commandRevision from the catalog, protocolVersion from catalog status) — required on every write",
+              "type": "object",
+              "properties": {
+                "commandVersion": {
+                  "type": "string"
+                },
+                "commandRevision": {
+                  "type": "string"
+                },
+                "protocolVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "commandVersion",
+                "commandRevision",
+                "protocolVersion"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "cmd_book_change_title",
+        "description": "[keeper] Change a title",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "dryRun": {
+              "description": "true validates stages 1-7 only, without executing (pre-check)",
+              "type": "boolean"
+            },
+            "requestKey": {
+              "description": "Idempotency key for retries — resending the same key with the same request returns the stored result",
+              "type": "string",
+              "maxLength": 100
+            },
+            "contract": {
+              "description": "the command contract this call was built against (commandVersion·commandRevision from the catalog, protocolVersion from catalog status) — required on every write",
+              "type": "object",
+              "properties": {
+                "commandVersion": {
+                  "type": "string"
+                },
+                "commandRevision": {
+                  "type": "string"
+                },
+                "protocolVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "commandVersion",
+                "commandRevision",
+                "protocolVersion"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "batch",
+        "description": "Atomic multi-command execution: 1-20 {name, input} items, every item through the full 9-stage gate inside ONE transaction — a single refusal rolls the whole batch back. Each item's input carries the business fields AND its own contract:{commandVersion,commandRevision,protocolVersion}, exactly like a single write; items carry no requestKey·dryRun (refused as gate.option_not_supported). Identify the whole batch with the top-level requestKey — a resend returns the stored result.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "commands": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "the command name from the catalog (dot notation, as in REST)"
+                  },
+                  "input": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": true,
+                    "description": "the business input plus this item's own contract:{commandVersion,commandRevision,protocolVersion}"
+                  }
+                },
+                "required": [
+                  "name",
+                  "input"
+                ]
+              },
+              "description": "1 to 20 items — all execute or none do"
+            },
+            "requestKey": {
+              "description": "identifies the WHOLE batch — a resend with the same key and the same items returns the stored result",
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "required": [
+            "commands"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "query_books",
+        "description": "Query: books — Books by title (read-only, outside the gate)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "search": {
+              "description": "part of a title",
+              "type": "string",
+              "maxLength": 40
+            },
+            "limit": {
+              "default": 20,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 50
+            }
+          },
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "query_openingHours",
+        "description": "Query: openingHours — When the library is open (read-only, outside the gate)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "catalog",
+        "description": "Returns the commands·queries the CURRENT identity may use (name·description·roles·example·fields·output shape·error codes·contract version·revision), the transition tables, the error-code dictionary, the undo policies, protocol guidance, and the current identity",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "command_contract",
+        "description": "The machine-readable input·output contract of one command (types, required-ness, checks, defaults) — the same canonical shape the command revision fingerprint is computed from; role-visible commands only",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "the command name from the catalog"
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "catalog_status",
+        "description": "Current contract versions and revisions for your view (protocolVersion·catalogVersion·catalogRevision·viewRevision) — compare on reconnect to detect changes cheaply",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "catalog_changes",
+        "description": "What changed in the catalog since a revision you last learned — an optimization; an unknown revision answers fullRefreshRequired (the full catalog is always the source of truth)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "description": "the catalogRevision you last learned"
+            }
+          },
+          "required": [
+            "since"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "undo_status",
+        "description": "Per-sequence undo support·processing state (exact ledger sequences — the status is a list view, not an execution guarantee). already_undone: an operation is undone once, so undo undoNext.seq instead — it restores the change, or with restored:true (the change is in effect again) undoes it once more",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sourceSeqs": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "description": "exact ledger sequences to check (at most 100 per call — a larger bundle is refused as an input error, never truncated)"
+            }
+          },
+          "required": [
+            "sourceSeqs"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "undo_preview",
+        "description": "Preview the undo of the operation behind a ledger sequence — the compensation plan, conflicts, losses and the plan hash, judged for your current identity against current state (status denied = a permission refusal carrying no operation facts)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sourceSeq": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "any event sequence of the operation — the whole atomic operation is resolved"
+            }
+          },
+          "required": [
+            "sourceSeq"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "undo_execute",
+        "description": "Execute an undo — a forward compensation through the full gate. Send the plan hash from undo_preview (and acceptLosses:true when the preview reported losses)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sourceSeq": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "expectedPlanHash": {
+              "type": "string",
+              "description": "the plan hash your preview showed — a moved plan is refused with undo.plan_changed"
+            },
+            "acceptLosses": {
+              "description": "confirm the losses the preview reported",
+              "type": "boolean"
+            },
+            "requestKey": {
+              "description": "idempotency key for retries (at most 100 characters)",
+              "type": "string"
+            }
+          },
+          "required": [
+            "sourceSeq",
+            "expectedPlanHash"
+          ],
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "additionalProperties": true
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      }
+    ],
+    "reader": [
+      "cmd_shelf_close",
+      "batch",
+      "query_books",
+      "query_openingHours",
+      "query_readers",
+      "catalog",
+      "command_contract",
+      "catalog_status",
+      "catalog_changes",
+      "undo_status",
+      "undo_preview",
+      "undo_execute"
+    ],
+    "nobody": [
+      "batch",
+      "query_openingHours",
+      "catalog",
+      "command_contract",
+      "catalog_status",
+      "catalog_changes",
+      "undo_status",
+      "undo_preview",
+      "undo_execute"
+    ]
+  },
+  "answers": [
+    {
+      "tool": "cmd_book_add",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"dryRun\":true,\"result\":{\"validated\":true,\"note\":\"stages 1-7 passed — stage 8 (execute) was not run\"}}"
+    },
+    {
+      "tool": "cmd_book_add",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":{\"id\":\"b1\",\"title\":\"Emma\"},\"events\":[\"book.added\"],\"operation\":{\"id\":\"<operation>\",\"seq\":1},\"meta\":{\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\",\"commandVersion\":\"1.0.0\",\"commandRevision\":\"r2:1dd91107fac70f2fb00eabd2d72f2503e47a2f0094f72d8fe807612c40e37f06\"}}"
+    },
+    {
+      "tool": "cmd_book_add",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":{\"id\":\"b1\",\"title\":\"Emma\"},\"events\":[\"book.added\"],\"replayed\":true,\"producedBy\":{\"commandName\":\"book.add\",\"commandVersion\":\"1.0.0\",\"commandRevision\":\"r2:1dd91107fac70f2fb00eabd2d72f2503e47a2f0094f72d8fe807612c40e37f06\",\"protocolVersion\":\"<protocol version>\",\"role\":\"keeper\",\"rights\":{\"scope\":\"none\"}},\"operation\":{\"id\":\"<operation>\",\"seq\":1},\"meta\":{\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\",\"commandVersion\":\"1.0.0\",\"commandRevision\":\"r2:1dd91107fac70f2fb00eabd2d72f2503e47a2f0094f72d8fe807612c40e37f06\"}}"
+    },
+    {
+      "tool": "cmd_book_add",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":4,\"stageName\":\"schema\",\"reason\":\"title: Too small: expected string to have >=1 characters\",\"code\":\"gate.schema_invalid\",\"recovery\":{\"action\":\"fix_input\"}}"
+    },
+    {
+      "tool": "cmd_book_add",
+      "asked": "nobody",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":1,\"stageName\":\"identify\",\"reason\":\"No valid token — sign in and pass the issued token\",\"code\":\"auth.token_invalid\",\"recovery\":{\"action\":\"reauthenticate\"}}"
+    },
+    {
+      "tool": "cmd_shelf_close",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":3,\"stageName\":\"policy\",\"reason\":\"Only roles [reader] may run this command (current role: keeper)\",\"code\":\"gate.role_denied\",\"recovery\":{\"action\":\"stop\"}}"
+    },
+    {
+      "tool": "cmd_book_change_title",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":{\"id\":\"b1\",\"title\":\"Persuasion\"},\"events\":[\"book.retitled\"],\"operation\":{\"id\":\"<operation>\",\"seq\":3},\"meta\":{\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\",\"commandVersion\":\"1.2.0\",\"commandRevision\":\"r2:ce071033ec2bf90070dfa955cf9d742b3439837d226a85716f1dcd144209dd09\"}}"
+    },
+    {
+      "tool": "batch",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"results\":[{\"name\":\"book.add\",\"ok\":true,\"result\":{\"id\":\"b2\",\"title\":\"Utopia\"},\"events\":[\"book.added\"],\"operation\":{\"id\":\"<operation>\",\"seq\":5}}],\"meta\":{\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\"}}"
+    },
+    {
+      "tool": "batch",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":4,\"stageName\":\"schema\",\"reason\":\"commands must be an array of 1 to 20 items\",\"code\":\"gate.schema_invalid\",\"recovery\":{\"action\":\"fix_input\"}}"
+    },
+    {
+      "tool": "query_books",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":[{\"id\":\"b1\",\"title\":\"Persuasion\"}]}"
+    },
+    {
+      "tool": "query_openingHours",
+      "asked": "nobody",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":\"9 to 5\"}"
+    },
+    {
+      "tool": "query_readers",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":3,\"stageName\":\"policy\",\"reason\":\"Only roles [reader] may use this query (current role: keeper)\",\"code\":\"query.role_denied\",\"recovery\":{\"action\":\"stop\"}}"
+    },
+    {
+      "tool": "catalog",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\",\"protocol\":\"<usage rules>\",\"transitions\":{},\"errorCodes\":\"<error codes>\",\"undoPolicies\":{\"book.added\":{\"kind\":\"unavailable\",\"code\":\"book.kept\",\"reason\":\"A book stays\"},\"book.retitled\":{\"kind\":\"supported\",\"handlerId\":\"book-title\",\"handlerVersion\":\"1.0.0\",\"compensationCommand\":\"book.changeTitle\"}},\"identity\":{\"userId\":\"<user>\",\"name\":\"keeper\",\"role\":\"keeper\",\"scopes\":[\"*\"]},\"commands\":[{\"name\":\"book.add\",\"description\":\"Add a book\",\"example\":\"book.add {\\\"id\\\":\\\"b1\\\",\\\"title\\\":\\\"Emma\\\"}\",\"allowedRoles\":[\"keeper\"],\"destructive\":false,\"scope\":\"none\",\"hasTransition\":false,\"fields\":{\"id\":\"b and a number\",\"title\":\"as on the cover\",\"kind\":null,\"pages\":null,\"labels\":\"shown on the spine\",\"origin\":null,\"signed\":null},\"output\":{\"fields\":{\"id\":\"string\",\"title\":\"string\"}},\"errors\":[],\"version\":\"1.0.0\",\"revision\":\"r2:1dd91107fac70f2fb00eabd2d72f2503e47a2f0094f72d8fe807612c40e37f06\",\"tool\":\"cmd_book_add\"},{\"name\":\"book.changeTitle\",\"description\":\"Change a title\",\"example\":\"book.changeTitle {\\\"id\\\":\\\"b1\\\",\\\"title\\\":\\\"Emma\\\"}\",\"allowedRoles\":[\"keeper\"],\"scope\":\"book\",\"hasTransition\":false,\"fields\":{\"id\":null,\"title\":null},\"output\":{\"fields\":{\"id\":\"string\",\"title\":\"string\"}},\"errors\":[],\"version\":\"1.2.0\",\"revision\":\"r2:ce071033ec2bf90070dfa955cf9d742b3439837d226a85716f1dcd144209dd09\",\"restriction\":{\"type\":\"target-policy\"},\"tool\":\"cmd_book_change_title\"}],\"queries\":[{\"name\":\"books\",\"description\":\"Books by title\",\"clientScoped\":false,\"public\":false,\"allowedRoles\":[\"keeper\",\"reader\"],\"scope\":\"none\",\"params\":{\"search\":{\"optional\":true,\"shape\":\"string\"},\"limit\":\"number\"},\"output\":{\"arrayOf\":{\"fields\":{\"id\":\"string\",\"title\":\"string\"}}},\"version\":\"1.0.0\",\"revision\":\"r2:09c35bfbe481d45c0a0145863d552e1fed95c063dbee73a33f0fcd628b31695b\",\"tool\":\"query_books\"},{\"name\":\"openingHours\",\"description\":\"When the library is open\",\"clientScoped\":false,\"public\":true,\"scope\":\"none\",\"params\":{},\"output\":\"string\",\"version\":\"1.0.0\",\"revision\":\"r2:3b3e8e9379ea011e98de9a01e209f1c3c6db887e3fb4b78a58a7491212bf0a96\",\"tool\":\"query_openingHours\"}],\"catalogVersion\":\"1.0.0\"}"
+    },
+    {
+      "tool": "command_contract",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"name\":\"book.add\",\"version\":\"1.0.0\",\"revision\":\"r2:1dd91107fac70f2fb00eabd2d72f2503e47a2f0094f72d8fe807612c40e37f06\",\"contract\":{\"kind\":\"command\",\"name\":\"book.add\",\"version\":\"1.0.0\",\"behaviorRevision\":null,\"description\":\"Add a book\",\"example\":\"book.add {\\\"id\\\":\\\"b1\\\",\\\"title\\\":\\\"Emma\\\"}\",\"deprecated\":null,\"allowedRoles\":[\"keeper\"],\"scope\":\"none\",\"input\":{\"object\":{\"unknownKeys\":\"strict\",\"fields\":{\"id\":{\"required\":true,\"omits\":false,\"shape\":{\"desc\":\"b and a number\",\"string\":{\"checks\":[{\"kind\":\"regex\",\"regex\":{\"source\":\"^b\\\\d+$\",\"flags\":\"\"}}]}},\"desc\":\"b and a number\"},\"title\":{\"required\":true,\"omits\":false,\"shape\":{\"desc\":\"as on the cover\",\"string\":{\"checks\":[{\"kind\":\"trim\"},{\"kind\":\"max\",\"value\":80},{\"kind\":\"min\",\"value\":1}]}},\"desc\":\"as on the cover\"},\"kind\":{\"required\":false,\"omits\":true,\"shape\":{\"enum\":[\"novel\",\"essay\"]},\"wrap\":[\"optional\"]},\"pages\":{\"required\":true,\"omits\":true,\"shape\":{\"coerce\":true,\"number\":{\"checks\":[{\"kind\":\"min\",\"value\":0,\"inclusive\":false},{\"kind\":\"int\"}]}},\"wrap\":[[\"default\",1]]},\"labels\":{\"required\":true,\"omits\":true,\"shape\":{\"array\":{\"shape\":{\"string\":{\"checks\":[]}},\"min\":null,\"max\":null,\"exact\":null,\"checks\":[]}},\"desc\":\"shown on the spine\",\"wrap\":[[\"default\",[]]]},\"origin\":{\"required\":false,\"omits\":true,\"shape\":{\"object\":{\"unknownKeys\":\"strict\",\"fields\":{\"country\":{\"required\":true,\"omits\":false,\"shape\":{\"string\":{\"checks\":[{\"kind\":\"length\",\"value\":2}]}}},\"year\":{\"required\":true,\"omits\":false,\"shape\":{\"nullable\":{\"number\":{\"checks\":[]}}}}}}},\"wrap\":[\"optional\"]},\"signed\":{\"required\":false,\"omits\":true,\"shape\":{\"union\":[{\"boolean\":true},{\"literal\":{\"t\":\"string\",\"v\":\"unknown\"}}]},\"wrap\":[\"optional\"]}}}},\"output\":{\"object\":{\"unknownKeys\":\"strip\",\"fields\":{\"id\":{\"required\":true,\"omits\":false,\"shape\":{\"string\":{\"checks\":[]}}},\"title\":{\"required\":true,\"omits\":false,\"shape\":{\"string\":{\"checks\":[]}}}}}},\"errors\":[],\"transitions\":[]}}"
+    },
+    {
+      "tool": "command_contract",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":3,\"stageName\":\"policy\",\"reason\":\"The command 'shelf.close' is not allowed for the current identity\",\"code\":\"gate.role_denied\",\"recovery\":{\"action\":\"stop\"}}"
+    },
+    {
+      "tool": "catalog_status",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\"}"
+    },
+    {
+      "tool": "catalog_changes",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"fullRefreshRequired\":true,\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\"}"
+    },
+    {
+      "tool": "undo_status",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"results\":[{\"sourceSeq\":3,\"status\":\"supported\",\"operationId\":\"<operation>\",\"legacy\":false,\"handlerId\":\"book-title\"}]}"
+    },
+    {
+      "tool": "undo_preview",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"status\":\"available\",\"sourceSeq\":3,\"operationId\":\"<operation>\",\"handlerId\":\"book-title\",\"command\":{\"name\":\"book.changeTitle\",\"version\":\"1.2.0\",\"revision\":\"r2:ce071033ec2bf90070dfa955cf9d742b3439837d226a85716f1dcd144209dd09\"},\"changes\":[{\"target\":\"book:b1\",\"field\":\"title\",\"before\":\"Persuasion\",\"after\":\"Emma\"}],\"preserved\":[],\"losses\":[],\"blockers\":[],\"planHash\":\"<plan>\"}"
+    },
+    {
+      "tool": "undo_execute",
+      "asked": "the keeper",
+      "isError": true,
+      "text": "{\"ok\":false,\"stage\":8,\"stageName\":\"execute\",\"reason\":\"The undo plan changed since the preview (state·permission·contract moved) — preview again and confirm the new plan hash\",\"code\":\"undo.plan_changed\",\"recovery\":{\"action\":\"refresh\"}}"
+    },
+    {
+      "tool": "undo_execute",
+      "asked": "the keeper",
+      "isError": false,
+      "text": "{\"ok\":true,\"result\":{\"id\":\"b1\",\"title\":\"Emma\"},\"events\":[\"book.retitled\"],\"operation\":{\"id\":\"<operation>\",\"seq\":7},\"meta\":{\"protocolVersion\":\"<protocol version>\",\"catalogRevision\":\"<catalog revision>\",\"viewRevision\":\"<view revision>\",\"commandVersion\":\"1.2.0\",\"commandRevision\":\"r2:ce071033ec2bf90070dfa955cf9d742b3439837d226a85716f1dcd144209dd09\"}}"
+    }
+  ]
+}

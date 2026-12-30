@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# 코딩 에이전트 세션 도구(.claude/ — 로컬 설정·문서 미리보기 서버 설정 / .zcode/ — 세션 계획서)
+.claude/
+.zcode/
+
+# 실험 스크립트·기록 (로컬에서만 관리)
+experiments/

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUDOKE catalog</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --panel: #ffffff; --line: #dfe3e8; --text: #1b1f24; --muted: #5d6673;
+    --accent: #2f5fd0; --accent-soft: #e6edfb; --ok: #1d7a46; --ok-soft: #e2f3e9; --warn: #9a5b00; --warn-soft: #fbefd9;
+    --bad: #b3261e; --bad-soft: #fbe6e4; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171b; --panel: #1c2026; --line: #2e343c; --text: #e6e9ed; --muted: #9aa4b1;
+      --accent: #8fb0ff; --accent-soft: #24304a; --ok: #6fd39a; --ok-soft: #1c3528; --warn: #f0b860; --warn-soft: #3a2f18;
+      --bad: #ff8a80; --bad-soft: #40211f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--bg); color: var(--text); }
+  header.top { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  header.top h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+  header.top input { flex: 1; max-width: 520px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+  header.top input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: calc(100vh - 50px); }
+  nav.apps { border-right: 1px solid var(--line); padding: 12px; background: var(--panel); }
+  nav.apps h2 { font-size: 12px; color: var(--muted); margin: 4px 6px 8px; font-weight: 600; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+  .app { display: block; width: 100%; padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; border: 1px solid transparent; }
+  .app:hover { background: var(--bg); }
+  .app[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .app b { display: block; word-break: break-all; }
+  .app small, .muted { color: var(--muted); }
+  .app small { display: block; font-size: 12px; }
+  main { padding: 20px 24px 60px; min-width: 0; }
+  main h2 { margin: 0 0 2px; font-size: 20px; word-break: break-all; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0; border-bottom: 1px solid var(--line); }
+  .tab { padding: 7px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab .n { font-size: 12px; margin-left: 4px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; width: 100%; }
+  .card:hover { border-color: var(--accent); }
+  .card b { font: 600 15px var(--mono); display: block; margin-bottom: 6px; word-break: break-all; }
+  .card span { display: block; font-size: 13px; color: var(--muted); }
+  details.group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+  details.group > summary { padding: 9px 14px; cursor: pointer; font-weight: 600; list-style-position: inside; }
+  details.group > summary code { font: 600 14px var(--mono); }
+  .row { border-top: 1px solid var(--line); }
+  .row > button { display: grid; grid-template-columns: minmax(180px, 30%) minmax(0, 1fr) auto; gap: 12px; width: 100%; padding: 8px 14px; align-items: baseline; }
+  .row > button:hover { background: var(--bg); }
+  .row code.name { font: 13px var(--mono); word-break: break-all; }
+  .row .desc { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row[data-open="true"] > button { background: var(--accent-soft); }
+  .row[data-open="true"] .desc { white-space: normal; }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .detail { padding: 6px 14px 16px; border-top: 1px dashed var(--line); }
+  .detail h4 { margin: 14px 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .detail p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 0; }
+  .detail dt { color: var(--muted); }
+  .detail dd { margin: 0; overflow-wrap: anywhere; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td code, dd code, pre { font: 12.5px var(--mono); }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); padding: 8px 10px; border-radius: 6px; }
+  a { color: var(--accent); }
+  .empty { color: var(--muted); padding: 30px 0; }
+  .notice { background: var(--warn-soft); color: var(--warn); padding: 10px 14px; border-radius: 8px; }
+  .hit { display: grid; grid-template-columns: 150px 90px minmax(160px, 28%) minmax(0, 1fr); gap: 12px; width: 100%; padding: 7px 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .hit:hover { background: var(--panel); }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.apps { border-right: 0; border-bottom: 1px solid var(--line); }
+    .row > button, .hit { grid-template-columns: 1fr; gap: 2px; }
+    .badges { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>SUDOKE catalog</h1>
+  <input id="q" type="search" placeholder="Search names and descriptions (all apps)" aria-label="Search" autocomplete="off">
+</header>
+<div class="layout">
+  <nav class="apps" aria-label="Apps"><h2>Apps</h2><div id="apps"></div></nav>
+  <main id="main"></main>
+</div>
+<script>
+/* catalog-view.mjs puts the data into the line below — [{ source, app, inventory, diagnostics } | { source, error }] */
+const CATALOGS = /*__CATALOG_DATA__*/[];
+const FORMAT = 1;
+
+// ---------- DOM: text only ever goes in as text nodes (descriptions in a catalog are written by others) ----------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'onclick') el.addEventListener('click', v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const badge = (text, kind) => h('span', { class: 'badge' + (kind ? ' ' + kind : '') }, text);
+
+// ---------- Data ----------
+const apps = CATALOGS.map((c, i) => {
+  const ok = !c.error && c.inventory && c.inventory.format === FORMAT;
+  const error = c.error || (ok ? null : `not the format this viewer reads (${FORMAT}) — the file has: ${c.inventory ? c.inventory.format : 'none'}`);
+  const name = (c.app && c.app.name) || c.source || `app ${i + 1}`;
+  return { i, name, source: c.source, app: c.app || {}, inv: ok ? c.inventory : null, findings: c.diagnostics, error };
+});
+const domainOf = (name) => (name.includes('.') ? name.slice(0, name.indexOf('.')) : '(no prefix)');
+const KINDS = { commands: 'Commands', queries: 'Queries', events: 'Events', errors: 'Error codes', transitions: 'State transitions', tables: 'Tables', findings: 'Findings' };
+const KIND_OF_ONE = { commands: 'command', queries: 'query', events: 'event', errors: 'error code', transitions: 'transition', tables: 'table', findings: 'finding' };
+const itemsOf = (a, kind) =>
+  !a.inv ? []
+  : kind === 'commands' ? a.inv.commands
+  : kind === 'queries' ? a.inv.queries
+  : kind === 'events' ? a.inv.events.map((e) => ({ ...e, name: e.type, description: undoText(e) }))
+  : kind === 'errors' ? Object.entries(a.inv.errorCodes).map(([code, d]) => ({ ...d, name: code }))
+  : kind === 'tables' ? tablesOf(a.inv.projections)
+  : kind === 'findings' ? (a.findings || []).map((d) => ({ ...d, name: d.code, description: d.hint }))
+  : Object.entries(a.inv.transitions).map(([machine, rules]) => ({ name: machine, rules, description: `transitions: ${rules.length}` }));
+/** One item per table the app declares, with the rules that use it. A dump of an older kernel has none */
+function tablesOf(p) {
+  if (!p) return [];
+  const using = (table, how) => p.rules.filter((r) => r[how].includes(table)).map((r) => r.event);
+  const item = (kind, description) => ({ table, reason }) => ({ name: table, kind, reason, description: description || reason, writtenBy: using(table, 'writes'), readBy: using(table, 'reads'), group: p.groups.find((g) => g.tables.includes(table)) });
+  return [
+    ...p.initTables.map((table) => ({ table })).map(item('rebuilt', 'rebuilt from the ledger')),
+    ...p.preservedTables.map(item('preserved')),
+    ...p.outsideTables.map(item('outside')),
+  ];
+}
+const TABLE_KINDS = { rebuilt: 'rebuilt from the ledger', preserved: 'written by rules, and not rebuilt', outside: 'outside the ledger' };
+function undoText(e) {
+  if (!e.undo) return 'no undo policy';
+  return e.undo.kind === 'supported' ? `can be undone → ${e.undo.compensationCommand ?? '?'}` : `cannot be undone — ${e.undo.reason}`;
+}
+
+// ---------- Showing shapes ----------
+function typeText(s) {
+  if (typeof s === 'string') return s;
+  if (!s || typeof s !== 'object') return 'any';
+  if (s.marks) return `${s.marks.join(' ')} ${typeText(s.shape)}`;
+  if ('desc' in s && 'shape' in s && !('optional' in s) && !('nullable' in s)) return typeText(s.shape);
+  if (s.optional) return typeText(s.shape);
+  if (s.nullable) return typeText(s.shape) + ' | null';
+  if (s.arrayOf !== undefined) { const t = typeText(s.arrayOf); return (t.includes(' ') ? `(${t})` : t) + '[]'; }
+  if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join(' | ');
+  if (s.literal !== undefined) return JSON.stringify(s.literal);
+  if (s.anyOf) return s.anyOf.map(typeText).join(' | ');
+  if (s.allOf) return s.allOf.map(typeText).join(' & ');
+  if (s.tuple) return `[${[...s.tuple.map(typeText), ...(s.rest !== undefined ? [`...${typeText(s.rest)}[]`] : [])].join(', ')}]`;
+  if (s.recordOf !== undefined) return `{ [key]: ${typeText(s.recordOf)} }`;
+  if (s.fields) { const keys = Object.keys(s.fields); return keys.length ? `{ ${keys.map((k) => k + (isOptional(s.fields[k]) ? '?' : '') + ': ' + typeText(s.fields[k])).join(', ')} }` : '{}'; }
+  return 'any';
+}
+const unwrapDesc = (s) => (s && typeof s === 'object' && ('desc' in s || 'marks' in s) && 'shape' in s && !('optional' in s) && !('nullable' in s) ? s.shape : s);
+const isOptional = (s) => { const u = unwrapDesc(s); return !!(u && typeof u === 'object' && u.optional); };
+const descOf = (s) => (s && typeof s === 'object' && typeof s.desc === 'string' ? s.desc : (s && typeof s === 'object' && s.shape ? descOf(s.shape) : ''));
+function fieldsTable(shape, docs) {
+  const fields = shape && shape.fields ? shape.fields : null;
+  if (!fields) return h('p', {}, h('code', {}, typeText(shape)));
+  const keys = Object.keys(fields);
+  if (!keys.length) return h('p', { class: 'muted' }, 'no fields');
+  return h('table', {},
+    h('thead', {}, h('tr', {}, h('th', {}, 'Field'), h('th', {}, 'Type'), h('th', {}, 'Required'), h('th', {}, 'Description'))),
+    h('tbody', {}, keys.map((k) => h('tr', {},
+      h('td', {}, h('code', {}, k)),
+      h('td', {}, h('code', {}, typeText(fields[k]))),
+      h('td', {}, isOptional(fields[k]) ? 'optional' : 'required'),
+      h('td', {}, descOf(fields[k]) || (docs && docs[k]) || ''),
+    ))));
+}
+
+// ---------- State and address (#app/tab/name) ----------
+const state = { app: Math.max(0, apps.findIndex((a) => a.inv)), tab: 'overview', open: null, q: '' };
+function readHash() {
+  const [a, tab, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const idx = apps.findIndex((x) => x.name === a);
+  if (idx >= 0) state.app = idx;
+  state.tab = tab === 'overview' || tab in KINDS ? tab : 'overview';
+  state.open = rest.length ? rest.join('/') : null;
+}
+function go(app, tab, open) {
+  state.q = ''; document.getElementById('q').value = '';
+  const next = '#' + [apps[app].name, tab, ...(open ? [open] : [])].map(encodeURIComponent).join('/');
+  if (location.hash === next) render(); else location.hash = next;
+}
+
+// ---------- Rendering ----------
+function renderApps() {
+  const box = document.getElementById('apps');
+  box.replaceChildren(...apps.map((a) => h('button', { class: 'app', 'aria-current': a.i === state.app && !state.q ? 'true' : null, onclick: () => go(a.i, 'overview') },
+    h('b', {}, a.name),
+    a.inv
+      ? [h('small', {}, `v${a.app.version ?? '?'} · kernel ${a.app.kernel ?? '?'}${a.inv.catalogVersion ? ' · catalog ' + a.inv.catalogVersion : ''}`),
+         h('small', {}, `commands: ${a.inv.commands.length} · queries: ${a.inv.queries.length} · events: ${a.inv.events.length}`)]
+      : h('small', {}, '⚠ unreadable'),
+  )));
+}
+
+function detailOf(a, kind, it) {
+  const sect = (title, ...body) => [h('h4', {}, title), ...body];
+  const list = (arr) => (arr && arr.length ? arr.join(', ') : '—');
+  if (kind === 'commands') return h('div', { class: 'detail' },
+    sect('Description', h('p', {}, it.description)),
+    sect('Basics', h('dl', {},
+      h('dt', {}, 'Version'), h('dd', {}, it.version ?? '—'),
+      h('dt', {}, 'Allowed roles'), h('dd', {}, list(it.allowedRoles)),
+      it.allowedAssurances ? [h('dt', {}, 'Required assurance'), h('dd', {}, list(it.allowedAssurances))] : null,
+      h('dt', {}, 'Scope'), h('dd', {}, String(it.scope)),
+      it.deprecated ? [h('dt', {}, 'Deprecated'), h('dd', {}, typeof it.deprecated === 'string' ? it.deprecated : JSON.stringify(it.deprecated))] : null,
+      h('dt', {}, 'revision'), h('dd', {}, h('code', {}, it.revision ?? '—')),
+    )),
+    sect('Input', fieldsTable(it.input, it.fields)),
+    sect('Output', h('p', {}, h('code', {}, typeText(it.output)))),
+    it.errors && it.errors.length ? sect('Errors it can raise', h('table', {}, h('tbody', {}, it.errors.map((e) => h('tr', {},
+      h('td', {}, h('a', { href: '#' + [a.name, 'errors', e.code].map(encodeURIComponent).join('/') }, h('code', {}, e.code))),
+      h('td', {}, e.description), h('td', {}, `recovery: ${e.recovery}${e.canForce ? ' (can be forced)' : ''}`)))))) : null,
+    it.transitions && it.transitions.length ? sect('State transitions', h('p', {}, it.transitions.map((t) => `${t.machine}: ${t.from} → ${t.to} (${list(t.roles)})`).join('\n'))) : null,
+    it.example ? sect('Example', h('pre', {}, typeof it.example === 'string' ? it.example : JSON.stringify(it.example, null, 2))) : null,
+  );
+  if (kind === 'queries') return h('div', { class: 'detail' },
+    sect('Description', h('p', {}, it.description)),
+    sect('Basics', h('dl', {},
+      h('dt', {}, 'Version'), h('dd', {}, it.version ?? '—'),
+      h('dt', {}, 'Public'), h('dd', {}, it.public ? 'yes, no sign-in needed' : 'no, sign-in required'),
+      h('dt', {}, 'Allowed roles'), h('dd', {}, it.allowedRoles ? list(it.allowedRoles) : 'every role'),
+      h('dt', {}, 'Scope'), h('dd', {}, !it.scope || it.scope === 'none' ? 'none (a delegation limited to targets cannot read it)' : it.scope),
+      h('dt', {}, 'Filtered by scope (clientScoped)'), h('dd', {}, it.clientScoped ? 'yes' : 'no'),
+      h('dt', {}, 'revision'), h('dd', {}, h('code', {}, it.revision ?? '—')),
+    )),
+    sect('Parameters', fieldsTable({ fields: it.params || {} })),
+    sect('Output', h('p', {}, h('code', {}, typeText(it.output)))),
+  );
+  const links = (to, names) => (names.length ? names.flatMap((n, i) => [i ? ', ' : null, h('a', { href: '#' + [a.name, to, n].map(encodeURIComponent).join('/') }, h('code', {}, n))]) : ['—']);
+  if (kind === 'tables') return h('div', { class: 'detail' },
+    sect('Kind', h('p', {}, TABLE_KINDS[it.kind])),
+    it.reason ? sect('Reason', h('p', {}, it.reason)) : null,
+    sect('Rules', h('dl', {}, h('dt', {}, 'Written by'), h('dd', {}, links('events', it.writtenBy)), h('dt', {}, 'Read by'), h('dd', {}, links('events', it.readBy)))),
+    it.group ? sect('Rebuilt together with', h('p', {}, links('tables', it.group.tables.filter((t) => t !== it.name)))) : null,
+    it.group && it.group.preservedTables && it.group.preservedTables.length ? sect('The rebuild also writes to', h('p', {}, links('tables', it.group.preservedTables))) : null,
+    it.group ? sect('From the events', h('p', {}, links('events', it.group.events))) : null,
+  );
+  if (kind === 'findings') return h('div', { class: 'detail' },
+    sect('What the kernel found', h('p', {}, it.hint)),
+    it.detail ? sect('Where', h('dl', {}, Object.values(it.detail).flatMap((of) => (of && typeof of === 'object' && !Array.isArray(of) ? Object.entries(of) : [['', of]])).flatMap(([name, at]) => [h('dt', {}, h('code', {}, name)), h('dd', {}, Array.isArray(at) ? at.join(', ') : String(at))]))) : null,
+  );
+  if (kind === 'events') {
+    const rule = a.inv.projections && a.inv.projections.rules.find((r) => r.event === it.type);
+    const u = it.undo;
+    const cmd = u && u.kind === 'supported' ? u.compensationCommand : null;
+    return h('div', { class: 'detail' },
+      sect('Undo', h('dl', {},
+        h('dt', {}, 'Can be undone'), h('dd', {}, !u ? 'no policy' : u.kind === 'supported' ? 'yes' : 'no'),
+        cmd ? [h('dt', {}, 'Compensation command'), h('dd', {}, h('a', { href: '#' + [a.name, 'commands', cmd].map(encodeURIComponent).join('/') }, h('code', {}, cmd)))] : null,
+        u && u.kind === 'supported' ? [h('dt', {}, 'Handler'), h('dd', {}, `${u.handlerId} (v${u.handlerVersion ?? '?'})`)] : null,
+        u && u.kind === 'unavailable' ? [h('dt', {}, 'Reason'), h('dd', {}, u.reason), h('dt', {}, 'Category'), h('dd', {}, u.category ?? 'none'), h('dt', {}, 'Error code'), h('dd', {}, h('code', {}, u.code))] : null,
+        u && u.roles ? [h('dt', {}, 'Roles that see the policy'), h('dd', {}, list(u.roles))] : null,
+        h('dt', {}, 'Fields it touches'), h('dd', {}, !('touches' in it) ? 'not declared (treated as every field)' : it.touches === '*' ? 'every field' : it.touches.length ? it.touches.join(', ') : 'none'),
+      )),
+      rule ? sect('Projection rule', h('dl', {}, h('dt', {}, 'Writes'), h('dd', {}, links('tables', rule.writes)), h('dt', {}, 'Reads'), h('dd', {}, links('tables', rule.reads)))) : null,
+      it.translations && it.translations.length ? sect('Older events are translated', h('p', {}, it.translations.map((v) => `version ${v} → ${v + 1}`).join(', '))) : null,
+      sect(`Contract (schema version ${it.version})`, fieldsTable(it.shape)),
+    );
+  }
+  if (kind === 'errors') return h('div', { class: 'detail' },
+    sect('Description', h('p', {}, it.description)),
+    sect('Recovery', h('p', {}, `${it.recovery}${it.canForce ? ' (can be forced)' : ''}`)),
+    sect('Commands that raise it', h('p', {}, list(a.inv.commands.filter((c) => (c.errors || []).some((e) => e.code === it.name)).map((c) => c.name)))),
+  );
+  return h('div', { class: 'detail' }, h('table', {},
+    h('thead', {}, h('tr', {}, h('th', {}, 'From'), h('th', {}, 'To'), h('th', {}, 'Command'), h('th', {}, 'Roles'))),
+    h('tbody', {}, it.rules.map((r) => h('tr', {}, h('td', {}, r.from), h('td', {}, r.to),
+      h('td', {}, h('a', { href: '#' + [a.name, 'commands', r.command].map(encodeURIComponent).join('/') }, h('code', {}, r.command))), h('td', {}, list(r.roles)))))));
+}
+
+function badgesOf(kind, it) {
+  if (kind === 'commands') return [it.deprecated ? badge('deprecated', 'bad') : null, it.version ? badge('v' + it.version) : null, ...(it.allowedRoles || []).map((r) => badge(r))];
+  if (kind === 'queries') return [it.public ? badge('public', 'ok') : null, it.scope && it.scope !== 'none' ? badge('scope: ' + it.scope) : null, it.version ? badge('v' + it.version) : null, ...(it.allowedRoles || []).map((r) => badge(r))];
+  if (kind === 'events') return [!it.undo ? badge('no policy', 'warn') : it.undo.kind === 'supported' ? badge('can be undone', 'ok') : badge('cannot be undone' + (it.undo.category ? ' · ' + it.undo.category : '')), badge('v' + it.version)];
+  if (kind === 'tables') return [badge(it.kind === 'rebuilt' ? 'rebuilt' : it.kind === 'preserved' ? 'not rebuilt' : 'outside the ledger', it.kind === 'rebuilt' ? 'ok' : it.kind === 'preserved' ? 'warn' : '')];
+  if (kind === 'findings') return [badge(it.severity, 'warn')];
+  if (kind === 'errors') return [badge('recovery: ' + it.recovery), it.canForce ? badge('can be forced', 'warn') : null];
+  return [];
+}
+
+function rowOf(a, kind, it) {
+  const open = state.open === it.name;
+  const row = h('div', { class: 'row', 'data-open': open ? 'true' : null, id: 'row-' + it.name },
+    h('button', { 'aria-expanded': open ? 'true' : 'false', onclick: () => go(a.i, kind, open ? null : it.name) },
+      h('code', { class: 'name' }, it.name), h('span', { class: 'desc' }, it.description || ''), h('span', { class: 'badges' }, badgesOf(kind, it))),
+    open ? detailOf(a, kind, it) : null);
+  return row;
+}
+
+function renderList(a, kind) {
+  const items = itemsOf(a, kind);
+  if (kind === 'findings' && !items.length) return h('p', { class: 'empty' }, a.findings ? 'The kernel has nothing to say about this assembly.' : 'This file does not hold them: it was written with a kernel older than 0.15.');
+  if (!items.length) return h('p', { class: 'empty' }, `No ${KINDS[kind].toLowerCase()} registered.`);
+  // Commands, events and error codes are grouped by the first segment of the name (the domain). Queries and transitions form one group when their names have no prefix
+  const groups = new Map();
+  for (const it of items) { const d = domainOf(it.name); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(it); }
+  const names = [...groups.keys()].sort((x, y) => (x.startsWith('(') ? 1 : y.startsWith('(') ? -1 : x < y ? -1 : 1));
+  if (names.length === 1) return h('details', { class: 'group', open: true }, h('summary', {}, `${KINDS[kind]} ${items.length}`), items.map((it) => rowOf(a, kind, it)));
+  return h('div', {}, names.map((d) => h('details', { class: 'group', open: true },
+    h('summary', {}, h('code', {}, d), ` · ${groups.get(d).length}`), groups.get(d).map((it) => rowOf(a, kind, it)))));
+}
+
+function renderOverview(a) {
+  const doms = new Map();
+  const at = (d) => { if (!doms.has(d)) doms.set(d, { commands: 0, events: 0, undoable: 0 }); return doms.get(d); };
+  for (const c of a.inv.commands) at(domainOf(c.name)).commands++;
+  for (const e of a.inv.events) { const d = at(domainOf(e.type)); d.events++; if (e.undo && e.undo.kind === 'supported') d.undoable++; }
+  const names = [...doms.keys()].sort();
+  const undoable = a.inv.events.filter((e) => e.undo && e.undo.kind === 'supported').length;
+  return h('div', {},
+    a.findings && a.findings.length ? h('p', { class: 'notice' }, h('a', { href: '#' + [a.name, 'findings'].map(encodeURIComponent).join('/') }, `The kernel has something to say about this assembly: ${a.findings.map((d) => d.code).join(', ')}`)) : null,
+    h('p', { class: 'muted' }, `domains: ${names.length} · roles: ${a.inv.roles.join(', ') || '—'} · events that can be undone: ${undoable}/${a.inv.events.length}`),
+    h('div', { class: 'cards' }, names.map((d) => { const x = doms.get(d); return h('button', { class: 'card', onclick: () => { go(a.i, x.commands ? 'commands' : 'events'); requestAnimationFrame(() => focusGroup(d)); } },
+      h('b', {}, d), h('span', {}, `commands: ${x.commands}`), h('span', {}, `events: ${x.events}${x.events ? ` (can be undone: ${x.undoable})` : ''}`)); })),
+    h('p', { class: 'muted', style: null }, 'A domain is the first segment of a name (client.setRegion → client). Commands and events whose first segments differ are listed apart.'));
+}
+function focusGroup(d) {
+  for (const g of document.querySelectorAll('details.group')) { const c = g.querySelector('summary code'); if (c && c.textContent === d) { g.scrollIntoView({ block: 'start' }); return; } }
+}
+
+function renderSearch() {
+  const q = state.q.toLowerCase();
+  const hits = [];
+  for (const a of apps) for (const kind of Object.keys(KINDS)) for (const it of itemsOf(a, kind))
+    if (it.name.toLowerCase().includes(q) || String(it.description || '').toLowerCase().includes(q)) hits.push({ a, kind, it });
+  return h('div', {}, h('h2', {}, `Search: ${state.q}`), h('p', { class: 'muted' }, `results: ${hits.length}`),
+    hits.length ? h('div', {}, hits.slice(0, 500).map(({ a, kind, it }) => h('button', { class: 'hit', onclick: () => go(a.i, kind, it.name) },
+      h('span', { class: 'muted' }, a.name), h('span', {}, badge(KIND_OF_ONE[kind])), h('code', { class: 'name' }, it.name), h('span', { class: 'muted' }, it.description || ''))))
+    : h('p', { class: 'empty' }, 'Nothing matches.'));
+}
+
+function render() {
+  renderApps();
+  const main = document.getElementById('main');
+  if (!apps.length) return main.replaceChildren(h('p', { class: 'empty' }, 'No catalogs — pass one or more catalog.json files to catalog-view.mjs.'));
+  if (state.q) return main.replaceChildren(renderSearch());
+  const a = apps[state.app];
+  if (!a.inv) return main.replaceChildren(h('h2', {}, a.name), h('p', { class: 'muted' }, a.source || ''), h('p', { class: 'notice' }, a.error));
+  const count = (k) => itemsOf(a, k).length;
+  const tab = (k, label, n) => h('button', { class: 'tab', role: 'tab', 'aria-selected': state.tab === k ? 'true' : 'false', onclick: () => go(a.i, k) }, label, n == null ? null : h('span', { class: 'n' }, n));
+  main.replaceChildren(
+    h('h2', {}, a.name),
+    h('p', { class: 'muted' }, `v${a.app.version ?? '?'} · kernel ${a.app.kernel ?? '?'} · protocol ${a.inv.protocolVersion}${a.inv.catalogVersion ? ' · catalog ' + a.inv.catalogVersion : ''}`),
+    h('div', { class: 'tabs', role: 'tablist' }, tab('overview', 'Overview'), Object.keys(KINDS).map((k) => tab(k, KINDS[k], count(k)))),
+    state.tab === 'overview' ? renderOverview(a) : renderList(a, state.tab));
+  if (state.open) { const el = document.getElementById('row-' + state.open); if (el) el.scrollIntoView({ block: 'nearest' }); }
+}
+
+document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value.trim(); render(); });
+window.addEventListener('hashchange', () => { readHash(); render(); });
+readHash();
+render();
+</script>
+</body>
+</html>

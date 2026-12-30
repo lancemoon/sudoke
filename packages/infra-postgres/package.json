@@ -1,0 +1,58 @@
+{
+  "name": "@sudoke/infra-postgres",
+  "version": "0.12.2",
+  "description": "SUDOKE physical layer — postgres.js behind the kernel's async storage port (advisory-lock write lane; any Postgres: Neon · Supabase · RDS · self-host)",
+  "keywords": [
+    "sudoke",
+    "postgres",
+    "event-sourcing",
+    "storage"
+  ],
+  "license": "Apache-2.0",
+  "author": "The SUDOKE Authors",
+  "homepage": "https://github.com/lancemoon/sudoke/tree/main/packages/infra-postgres#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lancemoon/sudoke.git",
+    "directory": "packages/infra-postgres"
+  },
+  "bugs": {
+    "url": "https://github.com/lancemoon/sudoke/issues"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "sql"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@sudoke/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "gen:sql": "node --import tsx scripts/gen-kernel-schema-sql.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --conditions=@sudoke/source --import tsx --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@sudoke/kernel": "^0.15.0"
+  },
+  "dependencies": {
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,8 @@
+[
+  { "directory": "kernel", "name": "@sudoke/kernel", "typescript": true, "engine": false },
+  { "directory": "infra-sqlite", "name": "@sudoke/infra-sqlite", "typescript": true, "engine": true },
+  { "directory": "infra-postgres", "name": "@sudoke/infra-postgres", "typescript": true, "engine": true },
+  { "directory": "identity", "name": "@sudoke/identity", "typescript": true, "engine": false },
+  { "directory": "mcp", "name": "@sudoke/mcp", "typescript": true, "engine": false },
+  { "directory": "dev-checks", "name": "@sudoke/dev-checks", "typescript": false, "engine": false }
+]

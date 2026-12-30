@@ -1,0 +1,7 @@
+{
+  "name": "tools-fixture-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sudoke": { "dataDirEnv": "FIX_DATA_DIR" }
+}
