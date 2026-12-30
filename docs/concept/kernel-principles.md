@@ -1,207 +1,312 @@
-# 커널 원칙 — 불변식과 변경 기준
+# Kernel principles: invariants and how to judge a change
 
-`@sudoke/kernel`을 고치거나 기능을 더할 때 판단 기준이 되는 문서다. **불변식을 깨는 변경은 받아들이지 않는다.** 정말 바꿔야 한다면 "불변식을 바꾸는 결정"으로 격을 올리고, 이 문서와 코드와 시험을 함께 고친다.
+**English** · [한국어](kernel-principles.ko.md)
 
-은행에 빗대면 **창구=게이트, 장부=이벤트 로그, 통장=투영(읽기 테이블), 신청서=커맨드**다.
+The basis for deciding on any change to `@sudoke/kernel`. **A change that breaks an invariant is not accepted.** If one really has to go, that is a
+decision about the invariant itself, and this page, the code and the tests change together.
 
-1. [용어](#1-용어)
-2. [불변식 I1–I10](#2-불변식)
-3. [무엇이 그 약속을 지키고 확인하나](#3-무엇이-확인하나)
-4. [변경 등급](#4-변경-등급)
-5. [커널에 넣을 자격](#5-커널에-넣을-자격)
-6. [물리 계층](#6-물리-계층)
-7. [커널 안의 모듈](#7-커널-안의-모듈)
+In the language of a bank: the counter is the gate, the ledger is the event log, a passbook is a projection (read table), and an application form is a
+command.
 
-## 1. 용어
+1. [Terms](#1-terms)
+2. [Invariants](#2-invariants)
+3. [What proves them](#3-what-proves-them)
+4. [Light and heavy changes](#4-light-and-heavy-changes)
+5. [What may enter the kernel](#5-what-may-enter-the-kernel)
+6. [The storage layer](#6-the-storage-layer)
+7. [Modules](#7-modules)
 
-| 용어 | 뜻 |
+## 1. Terms
+
+| Term | Meaning |
 |---|---|
-| 불변식 | 어떤 변경을 하든 깨지면 안 되는 규칙 |
-| 트랜잭션 · 롤백 | 여러 쓰기를 묶어 "전부 되거나 전부 없던 일"로 만드는 것 · 묶음을 물리는 것 |
-| 멱등 | 같은 요청을 몇 번 다시 보내도 한 번만 적용되는 성질 |
-| 투영 · 재생 | 장부의 사건을 읽기 테이블에 옮겨 적는 일 · 장부만으로 읽기 테이블을 처음부터 다시 만드는 일 |
-| 계약 | "이 데이터는 이런 모양"이라는 약속. 어긋난 쓰기는 거절된다 |
-| 감사 | 누가 언제 무엇을 시도했는지 남기는 기록. 성공도 거절도 남는다. 성공은 장부에, 나머지는 장부 옆의 시도 표(`attempts`)에 있다 |
-| 신원 · 신원 포트 | 번호 하나가 **지금** 누구이고 무엇을 할 수 있는지 · 번호를 주면 이름, 역할, 활성 여부를 답하는 자리. 앱이나 `@sudoke/identity`가 등록한다. 그 사람이 맞다는 것을 어떻게 증명했는지(비밀번호, 토큰)는 커널이 모른다 |
-| 봉인 | 조립이 끝난 뒤 등록을 잠그는 일. 잠그기 전에 전체의 모순을 검사한다 |
+| Invariant | a rule that no change may break |
+| Projection, replay | carrying events into the read tables; building the read tables again from the ledger alone |
+| Contract | the promised shape of data. A write that differs is refused |
+| Record | who tried what, when, and how it ended. A success is in the ledger, anything else in the table `attempts` beside it |
+| Identity, identity port | who a number is **now** and what they may do; the place that answers this. The app or `@sudoke/identity` registers it. How someone proved who they are (password, token) is unknown to the kernel |
+| Sealing | closing registration after assembly, once the whole has been checked for contradictions |
 
-## 2. 불변식
+## 2. Invariants
 
-### I1. 쓰기는 전부 아니면 전무
+### I1. A write happens completely or not at all
 
-커맨드 하나가 남기는 흔적 — 사건, 읽기 테이블, 저장된 결과, 감사 — 은 함께 남거나 함께 없다. 프로세스가 도중에 죽어도 그렇다.
+The events, read tables, stored result and record of one command stay together or are gone together, even when the process dies halfway.
 
-- **깨지면**: 사건만 남고 읽기 테이블은 옛날 그대로다. 실패한 요청의 흔적이 남는다.
-- **지키는 것**: 게이트가 트랜잭션 하나로 묶고, 쓰기 잠금을 **읽기 전에** 잡는다. 읽다가 쓰기로 바꾸는 방식은 다른 프로세스의 커밋과 겹치면 실패하므로 쓰지 않는다.
+- **If broken**: events without their read tables; traces of a request that failed.
+- **What keeps it**: one transaction per command, which takes the write lock **before it reads**. Upgrading a read to a write would fail when another
+  process commits in between.
 
-### I2. 다시 보내도 한 번
+### I2. Sent again, done once
 
-같은 `requestKey`에 같은 입력이면 저장된 결과를 돌려준다. 같은 키에 다른 입력이면 거절한다. 동시에 도착하면 한쪽만 실행되고 다른 쪽은 그 결과를 받는다.
+The same `requestKey` with the same input gives the stored result. With another input it is refused. When both arrive at once, one runs and the
+other gets its result.
 
-- **깨지면**: 응답을 못 받아 다시 보냈더니 두 번 등록된다. 성공한 요청을 다시 보냈더니 "이미 있다"고 거절당한다.
-- **지키는 것**: 저장된 결과를 **업무 검사보다 먼저** 찾는다. 겹치면 롤백하고 저장된 결과를 다시 읽는다. 읽을 수 없는 키는 무시하지 않고 거절한다 — 무시하면 호출자는 보호받는다고 믿는다.
+- **If broken**: something is registered twice because an answer got lost, or a success sent again is refused as "already exists".
+- **What keeps it**: the stored result is looked up **before the business checks**. On a collision the kernel rolls back and reads it again. A key it cannot
+  read is refused, not ignored, because the caller would believe in a protection that is not there.
 
-### I3. 장부로 언제든 다시 만든다
+### I3. The ledger can rebuild the read tables
 
-표마다 셋 중 하나로 선언돼 있고 선언이 실제와 같다: **장부가 보증하는 표**, **장부로 갱신되지만 다시 만들 수 없는 표**(이유), **장부 밖의 표**(이유). 장부가 보증하는 표는 장부만으로 다시 만들 수 있고, 몇 번을 다시 만들어도 같다.
+Every table is declared as one of three, and the declaration is true: **guaranteed by the ledger**, **updated from the ledger but not rebuildable**
+(with the reason), or **outside the ledger** (with the reason). Tables of the first kind can be rebuilt from the ledger alone, any number of times, with
+the same result.
 
-- **깨지면**: 다시 만든 결과가 실제와 다르다. 규칙이 "지금 시각"이나 바깥 상태를 본다. 규칙이 쓰는 표가 목록에서 빠져 있어 재생 뒤에 틀린 줄이 남는다. 비우기만 하고 채우는 규칙이 없는 표가 사라진다. 비우는 일이 외래 키를 타고 번져, 다시 채우지 않는 표의 줄까지 지운다.
-- **지키는 것**: 사건을 읽기 테이블에 적용하는 함수는 공개하지 않는다. 부르는 곳은 명령의 기록과 재생 둘뿐이다. 실행할 때와 재생할 때 규칙이 **같은 입력**을 받는다: 지금 형식의 JSON, 기록된 시각, 그 형식의 버전. 옛 버전으로 기록된 사건은 앱이 등록한 번역기가 지금 형식으로 바꾼 것이 그 입력이고, 규칙은 한 형식만 안다. 번역은 내용만 보는 함수라서 몇 번을 읽어도 같다. 번역 안에서는 DB 손잡이가 읽기까지 거절되고, 번역이 실패하면 읽기 전체가 실패한다(번역하지 못한 내용을 그대로 넘기지 않는다). 규칙이 받는 맥락(`ctx`)에 기록된 버전(`recordedVersion`)과 비운 흔적(`contentErased`)이 실리는 것은 재생 때뿐이다. 실행할 때는 언제나 지금 형식으로 쓴 새 사건이라 둘 다 없다. 내용을 비운 뒤의 재생은 비운 내용으로 만든다. 지금의 읽기 테이블을 비우는 것은 **앱의 몫**이다: 비우는 명령이 그 표를 비우는 사건을 함께 내면 지금의 표와 재생한 표가 같다. 앱이 잊으면 커널은 알지 못하고, 다음 재생까지 지금의 표에 그 내용이 남는다. 투영 규칙은 자기가 쓰는 표를 선언하고, 봉인이 그 선언을 세 목록과 대조한다. 규칙을 함께 쓰는 표는 한 묶음이라 하나만 다시 만들 때도 함께 비우고 채운다. 다시 만들지 않는 표도 규칙이 쓰면 묶음을 잇는다. 비우지는 않되 그 표에 쓰는 규칙이 모두 함께 돈다. 일부만 돌면 그 표가 옛값으로 돌아가기 때문이다. 묶음 하나를 다시 만든 뒤에는 돈 규칙이 건드리는 모든 표가 전체를 다시 만들었을 때와 같다. 재생은 자기가 다시 채우는 표만 바꾼다. 비우기 전에 엔진에 물어, 지우면 따라 지워지거나 비워지는 외래 키(`ON DELETE CASCADE`·`SET NULL`·`SET DEFAULT`)가 이번에 채우지 않는 표에서 걸려 있으면 아무것도 비우지 않고 거부한다. 묶음 하나든 전체든 같다. 선언이 **실제**와 같은지는 엔진만 안다. 검사 모드(`enableTableCheck`·`verifyProjectionTables`)에서 엔진이 바뀐 표를 알려 주고 커널이 대조한다. 훅이 커널의 문(명령·조회·되돌리기·재생)을 다시 부르면 그쪽이 자기 트랜잭션에서 쓴 것은 그쪽 것으로 따로 대조하고, 부른 훅의 것으로 세지 않는다. 시험과 스테이징에서만 켜고 운영 경로에는 넣지 않는다. 다시 만들 수 있다는 것은 운영에서 자주 돌려서가 아니라 복사본의 재생 비교 시험으로 지킨다. 요청을 판정하고 실행하는 동안 도는 앱의 코드(명령·조회·되돌리기의 훅, 앱 정책)에서 `db`와 `storageOf().sql`은 읽기 전용이다. 거절한 쓰기는 훅이 예외를 삼켜도 표준 오류에 한 줄(돌던 명령·조회, 단계, 호출한 자리)로 남는다. 읽기 테이블에 쓰는 것은 투영 규칙이고, 장부 밖의 표는 그렇게 선언한 표만 `outsideLedger(표)`로 쓴다. 커널은 SQL을 읽지 않으므로 `get`·`all`에 숨긴 쓰기(`INSERT … RETURNING`)와 손잡이에 적은 이름과 다른 표에 쓰는 것은 검사 모드에서만 잡는다.
-- **보장하지 않는 것**: 검사 모드도 규칙이 **읽은** 표는 모른다(Postgres의 통계로는 믿을 만하게 알 수 없음을 시험으로 확인했다). 선언하지 않은 읽기는 결과로만 드러난다. `verifyTableGroups`가 전체를 다시 만든 것과 묶음마다 따로 다시 만든 것을 견주어 달라지는 표를 알려 준다(시험이나 복사본에서). 규칙이 쓰는, 다시 만들지 않는 표도 함께 견준다. 다시 만들지 않는 표를 읽는다고 선언한 규칙은 그 표가 맞는 동안만 맞게 재생된다. 봉인은 받아들이되 알린다(`assembly.rule_reads_unrebuilt_table`). 기다릴 수 없는 훅(`targetOf` 등)이 시작한 쓰기와 앱이 따로 연 연결의 쓰기도 보지 못한다. 커밋할 때 도는 지연 트리거의 쓰기도 규칙을 본 뒤의 일이라 보지 못하고, 외래 키를 타고 번지는 변화는 그런 줄이 자료에 있을 때만 드러난다. SQLite에서는 `ATTACH`한 데이터베이스의 표와, 한 `exec` 안에서 만들고 바로 쓴 표도 보지 못한다. 번역기가 현재 시각이나 난수를 쓰는 것은 막지 못한다. 번역한 결과가 지금 계약에 맞는지는 읽을 때 보지 않고 `verifyEventTranslations`가 장부 전체로 확인한다. 지울 때 다른 표에 쓰는 트리거는 재생 전에 찾지 못하고, `changedByEmptying`이 없는 엔진에서는 외래 키도 묻지 못한다.
+- **If broken**: a rebuild differs from reality, leaves wrong rows, or empties a table nobody refills.
+- **What keeps it**:
+  - **One way in.** The function that applies events is not public. Only recording a command and replaying call it.
+  - **The same input both times.** A rule gets the event in its present format, the recorded time and the version. Events in an old format are
+    translated by the app's translator, which sees the content only: inside it even reads of the database are refused, and if it fails, the whole read
+    fails.
+  - **Declared tables.** A rule names the tables it writes, and sealing compares them with the three lists. Tables that share a rule are one group
+    and are rebuilt together. A table that is not rebuilt links groups as well: it is not emptied, but every rule that writes it runs.
+  - **No spill.** A replay changes only tables it refills. If emptying one would change another through a foreign key (`CASCADE`, `SET NULL`,
+    `SET DEFAULT`), it refuses before it empties anything.
+  - **Hooks read, they do not write.** While a request is judged and executed, `db` and `storageOf().sql` are read-only for the app's code. A refused
+    write leaves a line on standard error even if the hook swallows the exception. Read tables are written by projection rules, and tables outside
+    the ledger through `outsideLedger(table)`.
+  - **Check mode** (`enableTableCheck`, `verifyProjectionTables`) compares the declaration with the tables that really changed. It is for tests and staging,
+    not for production.
+- **The app's part**: after personal content was erased, a replay builds with the erased content, but the present read tables are emptied only if the
+  command also sends an event that does so. The kernel does not notice when this is forgotten.
+- **Not guaranteed**:
+  - Tables a rule **reads** without declaring it show only in the result: `verifyTableGroups` compares a full rebuild with a rebuild per group. A rule that
+    declares reading a table that is not rebuilt is accepted with a notice (`assembly.rule_reads_unrebuilt_table`).
+  - A write hidden in `get` or `all` (`INSERT … RETURNING`), or made to another table than the handle names, is caught in check mode only.
+  - Not seen at all: writes started by hooks that cannot be awaited (`targetOf` and others), writes over the app's own connections, deferred triggers at
+    commit; on SQLite also tables of an `ATTACH`ed database, and tables created and written in one `exec`.
+  - Not found before a replay: triggers that write to another table on delete; foreign keys, on an engine without `changedByEmptying`.
+  - A translator that uses the clock or random numbers is not stopped. Whether translations fit the present contract is checked by
+    `verifyEventTranslations`, not on every read.
 
-### I4. 장부는 붙이기만 한다
+### I4. The ledger is only appended to
 
-**순번과 존재는 지우지 않는다. 내용은 정해진 절차로만 비운다.** 되돌리기도 "되돌렸다"는 새 기록이다.
+**Sequence numbers and rows are never removed. Content is emptied only by a defined procedure.** Undo, too, is a new entry.
 
-- **깨지면**: 과거가 바뀐다. 있었던 일이 없던 일이 된다. 무엇이 비워졌는지 아무도 모른다. 저장된 결과를 지워 같은 요청이 두 번 실행된다.
-- **지키는 것**: 장부에 쓰는 함수는 공개하지 않는다. 옛 형식을 지금 형식으로 바꿔 읽는 일은 메모리에서만 하고, 저장된 줄은 그대로다. `events`와 `idempotency`, `attempts`는 이름을 어떻게 쓰든 재생이 비울 수 없다. 훅은 `db`로도 `storageOf().sql`로도 아무 표에도 쓰지 못하고(`gate.direct_write`), 장부 밖 손잡이(`outsideLedger`)는 이 세 표를 거절한다. 막는 것은 SQL 손잡이까지다. `storageOf()`가 내주는 포트의 메서드(`appendDomainRow` 등)와 앱이 등록 전에 쥐고 있던 포트 객체는 막지 못한다. 커널 호출 밖의 코드(스크립트, 이전 작업)가 `db`로 직접 쓰는 것까지 막지는 못하며, `check:domain`이 찾아낸다.
-- **내용을 비우는 절차**: 둘뿐이고 서로 다른 요청이다. `erasePersonalContent`는 계약이 개인정보로 표시한 칸을 비우고, `dropRetiredContent`는 옛 사건을 지금 형식으로 다시 적어 지금 계약에 없는 칸을 없앤다. 지우기는 물릴 수 없으므로 덜 지우는 것도 더 지우는 것도 결함이다. 여러 모양 가운데 하나인 값(union)은 그 값이 속한 모양의 표시만 따르고, 어느 모양인지 정할 수 없으면 넓게 비우되 따로 센다(기록을 가리는 일은 되돌릴 수 있어서 늘 넓게 가린다). 모르는 칸을 일부러 받는 계약(`z.looseObject` 등)에서는 없앤 칸과 받아 준 칸을 커널이 가를 수 없으므로 앱이 경로를 대야 하고, 대지 않으면 0건으로 답하지 않고 거절한다. 없애려던 것이 남아 있거나 엔진이 실제로 바꾸지 않았으면 명령이 실패한다. 건수는 내용이 실제로 달라진 줄의 수다. 둘 다 앱이 등록한 명령의 `execute` 안에서만 돌고, 명령과 함께 커밋되거나 함께 취소된다. 순번·시각·종류·대상은 그대로다. 봉투도 그대로이되, 지금 형식으로 다시 적은 옛 줄은 `version` 칸과 봉투의 `eventVersion`이 지금 버전으로 바뀐다(앞의 버전은 `fromVersion`에 남는다). 비운 사실은 두 곳에 남는다: 그 명령의 성공 감사에 **건수만**, 바뀐 줄마다 누가(작업 번호) 언제 어느 칸을 비웠는지(`contentErased`). 번역한 내용이 지금 계약에 맞지 않으면 아무것도 바꾸지 않고 명령이 실패한다. 다시 적고 나면 원본이 없기 때문이다. 고치는 능력은 포트의 `contentRewrite` 하나이고, 줄을 하나씩 지목해 내용만 바꾸며 호출자의 트랜잭션 밖에서는 거절한다. 앱이 받는 `storageOf()`에서는 이 능력이 막혀 있다. 누구의 기록인지는 앱이 고른다. 고르지 않은 줄, 표시하지 않은 칸, 대상 번호, 거절 관찰자가 앱의 표에 적어 둔 것, 백업에 남은 것은 커널이 비우지 못한다. 고른 거절 기록의 문장은 `erasePersonalContent`만 비우고, 사람에 관한 요청이 아닌 `dropRetiredContent`는 그대로 둔다. 한 작업이 여러 사람의 사건을 썼으면 감사와 저장된 결과는 하나뿐이라 고르지 않은 사람의 것도 함께 비고, 그런 작업의 수를 답이 말한다. 비운 뒤에 같은 요청을 다시 보내면 그 입력이 시도 기록에 다시 남는다.
-- **장부가 아닌 것**: 성공하지 못한 시도(거절·사전 점검·재전송)는 일어난 일이 아니라서 장부에 없고, 그 **기록**은 장부의 순번을 쓰지 않는다. 그래서 오래된 것을 지울 수 있다. 지우는 일도 쓰기이므로 커널이 내주는 길은 앱이 등록한 명령의 `execute` 안뿐이고(`pruneAttempts`), 언제까지의 몇 건을 지웠는지가 그 명령의 성공 감사로 장부에 남는다. 장부와 같은 단서가 붙는다: 포트의 `attemptLog.deleteBefore`를 직접 부르거나 요청 밖에서 `db`로 지우는 것은 막지 못한다.
-- **순번의 빈자리는 정상이다**: 사건을 적은 뒤에 거절되어 되돌아간 명령은 Postgres에서 그 순번을 이미 써 버렸다. 빈자리는 잃어버린 기록이 아니다.
+- **If broken**: the past changes, nobody knows what was removed, or a request runs twice because its stored result is gone.
+- **What keeps it**: the functions that write the ledger are not public. Reading an old format as the present one happens in memory. A replay cannot empty
+  `events`, `idempotency` or `attempts`, however their names are spelled, and `outsideLedger` refuses them. Hooks cannot write to any table
+  (`gate.direct_write`).
+- **Emptying content**: there are two requests, both only inside the `execute` of a command the app registered.
 
-### I5. 권한은 실행하는 순간에 판정한다
+  | | `erasePersonalContent` | `dropRetiredContent` |
+  |---|---|---|
+  | Empties | fields the contract marks as personal, and the sentences of chosen refusals | fields the present contract no longer has, by writing old events in the present format |
+  | Reason | a request about a person | cleaning up |
 
-요청이 들어온 때가 아니라 **실행하는 그 순간**의 계정 상태, 역할, 위임, 담당 범위로 허락한다. 묶음의 각 명령, 되돌리기, 저장된 결과의 재전달에도 같다.
+  - Sequence, time, type and target stay. A row that was rewritten gets the present version and keeps the old one in `fromVersion`.
+  - It leaves two traces: the count in the command's record, and on each changed row who emptied which fields and when (`contentErased`).
+  - Erasing cannot be taken back, so too much is as wrong as too little. A union follows the marks of the shape the value has; when that cannot be
+    decided, it erases widely and counts these separately. A contract that accepts unknown fields needs the paths from the app, or the request is
+    refused. If something is left, or a translation does not fit the present contract, the command fails and nothing changes.
+  - The app chooses whose records. Not reached: rows it did not choose, fields without a mark, target ids, what a refusal observer stored, backups. When
+    one operation wrote about several people, its single record is emptied for all of them, and the answer counts such operations.
+- **Beside the ledger**: attempts that did not succeed use no sequence number and may be deleted by age (`pruneAttempts`, inside an `execute`); the number
+  deleted is recorded in the ledger.
+- **Gaps are normal.** On Postgres, a command refused after it wrote events has used up their numbers. A gap is no lost record.
+- **Not guaranteed**: code outside a kernel call (scripts, migrations) that writes through `db`, the port's own methods that `storageOf()` hands out
+  (`appendDomainRow`, `attemptLog.deleteBefore`), and a port object the app kept from before registration. `check:domain` finds direct SQL.
 
-조회도 같은 순서(위임 → 역할·세션 → 앱 정책)로 판정한다. 조회에는 트랜잭션이 없으므로 요청마다 새로 읽은 신원(`loadIdentity`)이 기준이다. 위임에 `read:` 항목(또는 `'*'`)으로 적히지 않은 조회는 거절하고, 쓰기 항목에서 읽기 권한을 유도하지 않는다.
+### I5. Rights are decided at the moment of execution
 
-- **깨지면**: 회수된 위임으로 실행된다. 앞 명령이 담당을 뺐는데 뒤 명령이 통과한다. 권한을 잃은 사람이 옛 결과를 받는다.
-- **지키는 것**: 트랜잭션 안에서 신원 포트에 계정을 다시 묻고, 위임을 다시 읽고, 담당 범위를 다시 계산한다. 들어올 때와 실행할 때가 같은 포트를 쓴다. 포트가 답한 역할이 등록된 역할이 아니면 그 계정은 아무도 아니다. 역할을 적지 않은 조회가 아무도 생각하지 못한 역할에 열리지 않게 하려는 것이고, 운영자는 표준 오류에서 역할마다 한 번 듣는다. 위임이 살아 있는지(주인, 회수, 만료, 망가진 줄)는 커널이 한 곳에서 판정한다. 정책이 판정한 그 신원을 명령의 훅(`invariants`·`execute`)도 그대로 받는다. 훅이 `identity.scopes`로 무엇을 건드릴지 정하기 때문이다. 묶음은 명령마다 다시 계산한다. 세션의 속성만은 커널이 다시 읽을 수 없어 요청의 것을 쓴다. 재전달은 결과와 함께 기록해 둔 역할·범위·대상을 지금의 권한으로 다시 증명한다. 증명할 수 없으면 거절한다. 조회는 핸들러가 돌기 전에 대상을 판정하고, `targetOfRow`를 선언한 조회는 결과의 행도 같은 범위로 잰다(행이 `{ items, total }`처럼 싸여 있으면 `rowsOf`가 자리를 알려 준다). 범위 밖 행이 하나라도 있으면 걸러 주지 않고 전부 버린다. 되돌리기의 실행은 트랜잭션 안에서 계정·위임과 함께 담당 범위도 다시 계산해 읽기 관문과 계획, 보상 명령에 모두 지금의 신원을 넘긴다. 위임이 이미 끝났으면 일반 명령과 같은 거절(`gate.delegation_denied`)로 답한다. 되돌리기의 미리보기와 상태는 조회라서 요청의 신원으로 판정한다.
-- **보장하지 않는 것**: 앱이 등록한 신원 포트가 예전 답을 간직했다가 내주면 그동안은 거둬들인 역할이 통한다. 커널은 물어볼 뿐이다.
+Account state, role, delegation and scope count as they are **when the write runs**, not when the request came in. The same holds for each command of a batch, for undo,
+and for handing out a stored result.
 
-### I6. 거절도 결과다
+- **If broken**: a revoked delegation still runs; the second command passes although the first took the assignment away; someone who lost the
+  right gets an old result.
+- **What keeps it**:
+  - Inside the transaction the kernel asks the identity port again, reads the delegation again and computes the scope again, for every command of a
+    batch. Hooks get this same identity.
+  - An account whose role is not registered is nobody. Otherwise a query without roles would open to a role nobody thought of.
+  - Whether a delegation is alive (owner, revoked, expired, damaged) is decided in one place.
+  - A stored result is handed out only if the role, scope and target recorded with it pass under today's rights.
+- **Queries** follow the same order (delegation, role and session, app policy) with the identity read for that request. A query that the delegation
+  does not list under `read:` (or `'*'`) is refused; a right to write implies no right to read. The target is judged before the handler runs. With `targetOfRow`, the rows are too, and a
+  single row out of scope discards the whole answer. Previews and status of an undo are queries.
+- **Not guaranteed**: session attributes are those of the request. An identity port that caches answers lets a removed role live as long as its cache.
 
-모든 거절은 같은 모양으로 돌아오고 기록에 남는다.
+### I6. A refusal is a result
 
-| 칸 | 뜻 |
+Every refusal has the same shape and is recorded.
+
+| Field | Meaning |
 |---|---|
-| `ok: false` | 거절 |
-| `stage` · `stageName` | 몇 번째 칸에서 막혔는지. 이름은 번호에서 정해진다 |
-| `reason` | 사람이 읽는 문장. 다음에 할 일이 담겨 있다 |
-| `code` | 기계가 붙잡는 이름. 문장이 바뀌어도 그대로다 |
-| `recovery` | 다음 행동: `refresh` · `fix_input` · `reauthenticate` · `retry` · `stop`. 다시 읽을 쿼리 이름이 함께 올 수 있다 |
-| `canForce` | 경고다. 같은 입력에 `force: true`를 붙이면 실행된다 |
-| `incident` | 예상하지 못한 오류라는 표시이자 사건 번호. 시도의 기록과 표준 오류의 한 줄이 같은 번호를 가진다 |
+| `ok: false` | refused |
+| `stage`, `stageName` | where it stopped |
+| `reason` | a sentence for people that says what to do next |
+| `code` | the name for machines. It stays when the sentence changes |
+| `recovery` | the next action: `refresh`, `fix_input`, `reauthenticate`, `retry`, `stop`, possibly with queries to read again |
+| `canForce` | a warning: the same input runs with `force: true` |
+| `incident` | an unexpected error, with a number that the record and the line on standard error share |
 
-- **깨지면**: 예외가 그대로 밖으로 나간다. 드라이버가 문장에 적은 연결 문자열이나 행의 값이 호출자에게 보인다. 문장을 해석해야만 알 수 있는 정보가 생긴다. 거절의 이유가 실제와 다르다.
-- **지키는 것**: 등록되지 않은 코드가 나와도 거절은 성립하고 기록에 흔적이 남는다. 저장소 고장은 권한 판정으로 둔갑하지 않는다. 계정을 읽지 못한 것은 "다시 로그인하라"가 아니라 "다시 보내라"다. 식별 단계의 거절도 모든 표면에서 같은 모양이다. 데이터베이스가 이 버전에 맞게 준비되지 않은 것(스키마 단계를 빠뜨린 배포)은 예상하지 못한 오류가 아니라 이름이 있는 상태다. 호출자는 `gate.storage_not_prepared`와 고정된 문장을, 운영자는 엔진이 말한 진단 전부를 표준 오류에서 받는다. 밖으로 나가는 문장은 도메인이 **코드와 함께** 던진 것뿐이고, 그 밖의 예외는 고정된 문장과 사건 번호로 바뀐다. 원문은 같은 프로세스의 코드만 `cause`로 읽는다. 앱이 거절에 반응하는 자리는 하나다(`registerRefusalObserver`). 답이 정해지고 기록된 뒤에 불리고, 실패하거나 늦어도 답을 바꾸지 못한다. 기다려 주는 시간에는 한도가 있다.
+- **If broken**: a raw exception reaches the caller, perhaps with a connection string in it, or the reason given is not the real one.
+- **What keeps it**:
+  - Only sentences the domain threw **with a code** go out. Any other exception becomes a fixed sentence and an incident number; code in the same process
+    can read the original as `cause`.
+  - A storage failure never poses as a decision about rights. When an account could not be read the answer is "send it again", not "log in again".
+  - A database that was not prepared for this version has its own refusal, `gate.storage_not_prepared`; the operator gets the full diagnosis on standard error.
+  - An unregistered code still makes a valid refusal, and the record shows it.
+  - An app reacts to refusals in one place, `registerRefusalObserver`. It is called after the answer is fixed, waited for only so long, and cannot change it.
 
-### I7. 동시에 써도 차례대로 쓴 것과 같다
+### I7. Concurrent writes end as if they came one by one
 
-여러 프로세스와 한 프로세스의 여러 요청이 겹쳐도, 결과는 어떤 순서로 하나씩 처리한 것과 같다. 끝나지 않은 쓰기는 밖에서 보이지 않는다.
+Whatever overlaps, in one process or several, the result is that of some order. Unfinished writes are not visible outside.
 
-- **깨지면**: 한쪽 쓰기가 사라진다. 커밋되지 않은 행이 다른 요청에 보인다. 폴링하던 쪽이 늦게 커밋된 앞 번호를 놓친다. 긴 커맨드 하나 뒤에서 상관없는 거절까지 끝없이 기다린다.
-- **지키는 것**: 장부와 읽기 테이블에 닿는 모든 쓰기 — 커맨드, 재생 — 가 한 줄에 선다. 줄에서 기다리는 시간에는 한도가 있어, 넘으면 아무것도 실행하지 않고 "다시 보내라"고 답한다. 차례를 쥔 쪽에도 한도가 있다: 명령이 줄을 쥔 채 DB에 아무것도 묻지 않고 쉬는 시간이 엔진의 한도(`idleLimitMs`, 기본 30초, 1초보다 짧게는 못 정하고, 0이면 엔진은 한도를 걸지 않는다)를 넘으면 그 명령은 되돌리고 `gate.idle_limit`("멈춰라")로 답한다. 세는 것은 문장과 문장 사이의 시간이지 명령 전체의 길이가 아니고, 다시 만들기에는 엔진이 한도를 걸지 않는다. DB 서버(또는 역할·데이터베이스)가 스스로 정한 더 엄한 한도는 엔진이 늦추지 않는다: 둘 중 작은 쪽이 명령을 끝내고, 다시 만들기와 읽기 스냅샷에는 서버의 한도만 걸린다(그래서 옵션의 뜻이 서버 설정에 달린다). Postgres는 서버가 그 자리에서 끊어 줄이 바로 풀리고, 끊긴 뒤에 그 명령의 코드가 더 보내는 문장은 어디에서도 실행되지 않는다(풀로 새면 저 혼자 커밋된다). SQLite는 같은 프로세스라 코드를 멈출 수 없으므로 코드가 돌아온 뒤에야 되돌리고 그때 줄이 풀린다. 성공하지 못한 시도의 기록은 이 줄에 서지 않는다. 동시에 쓸 수 있는 엔진(Postgres)에서는 긴 쓰기가 열려 있어도 거절이 바로 기록되고 답한다. 단, 연결이 하나뿐인 풀(`max: 1`)에서는 그 쓰기가 연결을 쥐고 있어 이 보장이 없다. 한 번에 하나만 쓰는 엔진(SQLite)에서는 열린 쓰기 뒤에서 짧은 한도까지만 기다리고, 넘으면 원래 답은 그대로 둔 채 표준 오류에 한 줄을 남긴다. 트랜잭션의 문맥은 트랜잭션과 함께 끝나므로, 기다리지 않은 문장이 남의 트랜잭션에 섞이지 않는다. 줄을 얼마나 쥐었는지는 기록이 말한다(`laneMs`, 밀리초): 차례가 온 때부터 기록을 적는 때까지이고, 기다린 시간과 커밋은 들어가지 않는다. 성공 감사에 남고, 차례가 온 뒤에 거절된 시도의 기록에도 남는다(오래 쥐고 실패하는 명령이 찾으려는 것이다). 묶음은 트랜잭션이 하나라 마지막 항목의 감사에 한 번만 적고 항목 수(`batchItems`)를 붙인다. 실행에 관한 숫자일 뿐이라 답, 저장된 결과, 요청 해시, 지문 어디에도 없다.
-- **보장하지 않는 것**: 되돌리는 것은 DB의 일뿐이다. 끊긴 명령의 훅이 바깥에 이미 보낸 요청은 물릴 수 없고 장부에도 없다. 그래서 훅은 바깥을 부르지 않는다(사전 점검으로 묻고, 바깥을 부르고, 그 답을 입력에 담아 실행한다). 포트에 이 한도가 없는 엔진에서는 쥔 쪽을 끊지 못한다.
+- **If broken**: a write gets lost, uncommitted rows show, a poller misses an earlier number that was committed late, or everything waits behind one
+  long command.
+- **What keeps it**:
+  - **One line.** Commands and replays, everything that touches the ledger and the read tables, wait in one line. The wait is limited; beyond it nothing runs
+    and the answer is "send it again".
+  - **A limit for whoever holds it.** A command that asks the database nothing for `idleLimitMs` (30 seconds by default, at least 1 second, 0 for none) is
+    rolled back with `gate.idle_limit`. It counts the time between statements, not the length of the command. Replays are exempt. A stricter limit set on
+    the database server wins, and applies to replays and read snapshots too.
+  - On Postgres the server cuts the connection, the line is free at once, and nothing the command still sends runs anywhere. SQLite is in the same process, so the line
+    frees when the code returns.
+  - **Attempts do not wait in this line.** On Postgres a refusal is recorded and answered while a long write is open, except with a pool of one connection (`max: 1`). On
+    SQLite it waits briefly; beyond that the answer stands and a line goes to standard error.
+  - **The time is recorded** as `laneMs`: from getting the turn to writing the record, without the wait and the commit. A batch has one, with the number of its items
+    (`batchItems`).
+- **Not guaranteed**: only the database is rolled back. A request a hook already sent outside cannot be taken back, so hooks do not call the outside: ask
+  with a dry run, call, then put the answer in the input. An engine without this limit cannot stop a holder.
 
-### I8. 모든 시도는 기록 한 건
+### I8. One record per attempt
 
-**신원이 확인된 호출자**가 게이트에 낸 모든 시도는 정확히 한 건의 기록을 남긴다. 성공은 장부에(그 트랜잭션 안에서), 그 밖의 것 — 거절, 사전 점검, 재전송 — 은 시도 표(`attempts`)에 남긴다. 누가 했는지(대리인이면 누구의 대리인인지)와 무엇을 넣었는지가 담긴다. **입력 가운데 남는 것은 그 명령의 계약이 아는 것뿐이고, 거기서 비밀은 빠진다.**
+Every attempt of an **identified caller** at the gate leaves exactly one record: a success in the ledger, within its transaction; a refusal, dry run or resend in
+`attempts`. It says who acted, for whom, and with what. **Of the input, only what the command's contract knows is kept, without the secrets.**
 
-- **깨지면**: 성공했는데 기록이 없다. 한 시도가 두 곳에 남거나 아무 데도 없다. 비밀번호가 기록이나 저장된 결과에 남는다.
-- **지키는 것**: 성공 감사는 업무와 같은 트랜잭션이라, 기록하지 못하면 업무도 취소된다. 거절·사전 점검·재전송은 기록하지 못해도 **원래 답을 바꾸지 않고** 표준 오류에 한 줄을 남긴다. 거절은 나가는 길이 하나라서 기록 없이 나갈 수 없다. 명령의 `execute`가 부른 명령이 거절되고 바깥 명령이 그 뒤에 실패해도 안쪽 거절의 기록은 남는다. 쓰는 이가 하나인 엔진에서는 함께 되돌아간 것을 커널이 다시 적는다. 두 기록은 내용의 모양이 같다. 무엇이 비밀인지는 계약이 말한다(`secret(…)`). 표시된 입력은 기록에서, 표시된 출력은 재전송용 저장 결과에서 빠지고, 재전송의 답은 무엇이 빠졌는지 말한다. 묶음의 항목과 되돌리기의 입력은 각자의 명령 계약을 따른다. 되돌리기 미리보기는 표시된 칸과 그 안쪽뿐 아니라 그것을 품은 묶음의 값도 통째로 가린다. 안에 표시가 있는 자리에 계약과 다른 모양의 값이 오면 통째로 뺀다. 비밀이 그 안 어디에 있는지 알 수 없어서다. 표시된 모양을 함수(`preprocess`, 코덱, 파이프)가 뒤에서 만들어 내는 자리도 같다. 계약이 모르는 칸은 값 없이 이름만 남고(`undeclaredFields`), 이름 자체가 값일 수 있는 자리(레코드 안, 표시 곁)에서는 이름도 `*`로 적는다. 계약이 없는 명령(잘못 친 이름, 없어진 명령)은 이름과 "입력을 남기지 않았다"는 표시만 남는다. 거절 문장도 표시된 자리 아래의 키는 적지 않는다. 성공 감사는 자기가 쓴 작업의 번호를 담는다. 기록에서 나중에 비울 수 있는 것은 입력과 이름, 거절 문장뿐이고, 누가(번호)·무엇을·언제·어떻게 끝났는지는 남는다(I4의 절차). 거절 문장은 앱이 쓴 글이라 이름이 들어 있을 수 있어 개인정보를 지울 때 함께 비운다. 단계와 코드가 남으므로 어떤 거절이었는지는 여전히 안다. 이름 규칙(`pass`, `secretFields`)은 그 아래의 안전망이고 가리기만 한다. 예상하지 못한 오류의 원문은 기록에도 표준 오류에도 적지 않는다 — 문장에 입력값이나 비밀이 섞일 수 있다.
-- **기록하지 않는 거절**: 1단계(토큰이 없거나 아무도 가리키지 않음, 로그인 실패, 계정을 읽지 못함)는 누구의 시도인지 적을 수 없어 남지 않는다. 표면이 게이트에 넘기기 전에 거절한 것(쓰기를 멈춘 표면의 `surface.writes_disabled`, 그 표면이 공개하지 않은 명령)과 읽기(조회, 되돌리기의 미리보기와 상태)도 남지 않는다.
-- **보장하지 않는 것**: 표시하지 않은 비밀은 커널이 모른다. 이름이 비밀 같은데 사건이나 명령의 출력에 있으면 부팅이 알려 주기만 한다. 표시는 과거에 닿지 않는다. 표시하기 전에 쓴 기록과 저장된 결과는 그대로다. 글 속에 든 비밀과 무엇이든 받는 칸(`z.any()`) 속의 비밀은 찾지 못하고, 앱이 자기 문장에 적은 값도 그대로 남는다. 객체 전체에 붙인 표시는 zod의 여러 메서드(`.strict()`, `.extend()` 등)가 말없이 떨어뜨리는데, 커널은 그것을 알아챌 수 없다. 그래서 칸마다 표시하라고 안내한다. 장부를 SQL로 바로 읽는 조회에는 가림이 없다.
+- **If broken**: a success without a record, an attempt recorded twice or nowhere, a password in a record or a stored result.
+- **What keeps it**:
+  - If a success cannot be recorded, the work is cancelled too. If anything else cannot, **the answer stays** and a line goes to standard error.
+  - Refusals have a single exit, so none leaves unrecorded. When an outer command fails, the refusal of an inner one is still recorded.
+  - **The contract says what is secret** (`secret(…)`). Marked input is left out of records, marked output out of stored results, and a resend says what is missing. A preview of an undo
+    hides the whole value that contains a marked field.
+  - **When in doubt, more is left out.** A value that does not have the shape of a contract with marks inside is dropped whole. Fields the contract does not know leave
+    their name only (`undeclaredFields`), or `*` where a name could be a value. A command without a contract leaves its name.
+  - The name rules (`pass`, `secretFields`) are a safety net below this, and only mask. The text of an unexpected error is written nowhere.
+- **Not recorded**: refusals at stage 1, because there is nobody to name; what a surface refuses before the gate (`surface.writes_disabled`, a command it does not publish);
+  reads.
+- **Not guaranteed**: a secret without a mark, inside free text, in a field that takes anything (`z.any()`), or in a sentence the app wrote. Marks do not reach records written
+  before them. A mark on a whole object is dropped silently by several zod methods (`.strict()`, `.extend()`), so mark each field. A query that reads the
+  ledger with SQL gets no masking.
 
-### I9. 계약을 통과한 것만 쓴다
+### I9. Only what passed its contract is written
 
-사건은 등록된 형식을, 결과는 선언된 `output`을 통과해야 커밋된다. 장부에 남고 투영에 넘어가는 것은 커맨드가 만든 객체가 아니라 **형식을 통과한 결과**다 — 선언된 필드만, 기본값과 변환이 적용된 채로. 쓰기는 자신이 보고 만든 **계약의 지문**을 함께 내고, 그 지문이 낡았으면 실행 전에 거절된다. 이미 저장된 결과와 옛 사건에는 지금의 계약을 들이대지 않는다. 옛 사건은 번역해서 읽고, 번역을 계약에 맞추는 일은 앱이 검사로 확인한다.
+An event has to pass its registered format and a result its declared `output`, or nothing commits. What is stored is **what came out of the check**: declared fields, with
+defaults and transformations applied. A write carries the **fingerprint of the contract** it was made from, and is refused before it runs if that is out of date. Stored results and old events are not held
+to today's contract.
 
-- **깨지면**: 화면이 모르는 필드가 쓰인다. 선언하지 않은 필드(토큰, 테이블 행 전체)가 장부와 그 백업에 남는다. 뜻이 바뀐 명령이 아무도 모르게 실행된다.
-- **지키는 것**: 게이트의 사건·결과 검사, 업무 검사보다 앞선 계약 비교. 선언하지 않은 필드를 말없이 버리는 사건 형식은 봉인이 거부한다. 거절하거나(`.strict()`) 일부러 받아야(`z.looseObject`) 한다. 비밀로 표시된 칸이 있는 사건 형식도 봉인이 거부한다. 장부는 지우지 않고 백업마다 남으므로 비밀은 들어가기 전에 막는다. 이미 들어간 것은 그 칸을 계약에서 뺀 뒤 `dropRetiredContent`로 장부에서 없앨 수 있지만(I4), 그때까지의 백업에는 남는다. 개인정보 표시(`personal(…)`)는 사건에 둘 수 있다. 계약에 없는 요청 옵션은 커널이 직접 판정한다.
+- **If broken**: a field the screen does not know is written, a token or a whole row ends up in the ledger and its backups, or a command whose meaning changed runs unnoticed.
+- **What keeps it**:
+  - The gate checks events and results, and compares fingerprints before the business checks. The kernel judges request options outside the contract itself.
+  - Sealing refuses an event format that silently drops unknown fields. It has to reject them (`.strict()`) or accept them on purpose (`z.looseObject`).
+  - Sealing refuses an event format with a field marked secret, because the ledger and its backups keep it. One that is already in goes with `dropRetiredContent` after
+    the field has left the contract; backups made until then keep it. Personal data (`personal(…)`) may be in events.
 
-### I10. 카탈로그는 거짓말하지 않는다
+### I10. The catalog tells the truth
 
-공개된 안내는 실제와 같다. 없는 것을 가리키지 않고, 허용보다 넓은 권한을 말하지 않고, 실행 중에 바뀌지 않는다.
+What is published is what happens. It points to nothing that does not exist, claims no right that is not given, and does not change at run time.
 
-- **깨지면**: 안내대로 불렀는데 거절된다. 전이표는 `승인`이라는데 실제 상태는 `반려`가 된다. 등록한 정책이 다른 모듈의 등록으로 조용히 바뀐다.
-- **지키는 것**: 봉인 전에 전체를 검사하고, 모순이 하나라도 있으면 부팅하지 않는다. 하나만 있어야 하는 것은 두 번 등록할 수 없다. 등록된 것은 복사해 얼려 둔다. 전이가 있는 명령은 투영까지 끝난 뒤 같은 트랜잭션에서 상태를 다시 읽어 전이표가 가리킨 곳인지 확인하고, 아니면 전부 되돌린다. 같은 내용이면 등록 순서와 부팅 횟수, 서버 대수, zod의 판에 상관없이 같은 지문이 나오고, 다른 내용이면 다른 지문이 나온다. 기본값은 두 번 읽는데, 두 번째는 시계를 1년 넘게 앞당겨 읽는다(그 동기 호출 동안만 전역 `Date`와 `Temporal.Now`를 바꾸고 바로 되돌린다). 같으면 값을, 다르거나 예외가 나면 "동적"이라고만 적는다. 그 둘에서 읽은 시각은 어떤 모양으로 적든 걸린다. 그 뒤에 그물이 하나 더 있다: 두 답이 같아도 값이 지금 시각(밀리초·초·초까지 적은 날짜와 시각, 5초 이내)이면 앱이 미리 잡아 둔 시계로 보고 동적으로 적는다. 바꿔 둔 시계를 앱이 쥐고 있어도 그 호출이 끝나면 진짜 시각을 말한다. 바꿀 수 없는 시계가 있는 런타임에서는 그 시계를 그냥 두 번 읽고 부팅이 한 번 알린다. 충실히 읽을 수 없는 계약은 뭉뚱그려 적지 않고 봉인이 거부한다. 사건 형식은 카탈로그 지문에만 들어간다. 지문 앞의 `r2:`는 계산법의 세대이고, 세대가 다른 지문은 견주지 않는다.
-- **보장하지 않는 것**: 함수의 속(`refine`, `transform`, 동적 기본값)이 바뀐 것은 지문이 모른다. 앱이 `behaviorRevision`으로 말해야 한다. 기본값 함수는 부를 때마다 같은 값이거나 시계나 난수에서 나온 값이어야 한다. 서버나 프로세스에 따라서만 달라지는 값(호스트 이름, 설정, 시작할 때 한 번 잡은 시각)과 봉인 전에 잡아 둔 `Date`나 `Temporal.Now`처럼 전역을 거치지 않는 시계가 지금 시각이 아닌 모양으로 낸 값(오늘 날짜, 하루 뒤), 두 시각에 우연히 같은 거친 값(주말인지 아닌지)은 상수로 보이고, 서버마다 지문이 어긋날 수 있다. 그런 값은 기본값이 아니라 `execute`에 둔다. 기본값 함수가 두 번째 읽기 동안 계산해 간직한 것(캐시가 끝나는 시각)은 되돌릴 수 없으므로, 기본값 함수는 시계로 상태를 만들지 않는다.
+- **If broken**: a call made as described is refused, the transition table says "approved" and the state becomes "rejected", or a registered policy is silently replaced.
+- **What keeps it**:
+  - One contradiction, and sealing refuses to start the app. What may exist once cannot be registered twice. What is registered is copied and frozen.
+  - After a command with a transition, the state is read again in the same transaction. If it is not where the table says, everything is rolled back.
+  - The same content gives the same fingerprint whatever the order of registration, the server or the version of zod; other content gives another. The prefix `r2:` is the generation of the calculation, and
+    fingerprints of different generations are not compared. Event formats count in the catalog's fingerprint only.
+  - A default is read twice, the second time with the clock more than a year ahead. If the answers differ, or match the present time within 5 seconds, it is published as "dynamic" without a
+    value.
+  - A contract that cannot be read faithfully is refused, not described roughly.
+- **Not guaranteed**: a change inside a function (`refine`, `transform`, a dynamic default) does not move the fingerprint; the app says so with `behaviorRevision`. A
+  default that depends on the server, on the moment the process started, or on a clock captured before sealing can look constant and differ between servers. Such values belong in `execute`. A
+  default must not keep state from the clock.
 
-## 3. 무엇이 확인하나
+## 3. What proves them
 
-이 저장소의 시험(`npm run test:kernel`)이 1차 근거다. 모든 불변식에 여기 칸이 있어야 한다. 앱의 시험은 실제 도메인을 얹은 확인이고, 앱이 옛 커널에 머무는 동안에는 지금 커널의 증거가 되지 않는다.
+The tests of this repository (`npm run test:kernel`). Every invariant has a row. Tests of an app confirm it with a real domain, and say nothing about a newer kernel
+than the one it uses.
 
-| | 커널 | 엔진 (같은 묶음을 SQLite와 Postgres가 돈다) |
+| | Kernel (`packages/kernel/test`) | Engines and other packages |
 |---|---|---|
-| I1 | contracts · undo-atomicity(쓰기마다 실패 주입) · attempts(지운 시도도 명령과 함께 되돌아간다) | conformance · crash-recovery(강제 종료 5곳) |
-| I2 | contracts · contract-check · protocol-options · request-hash(저장된 해시 고정, 업그레이드 전 요청은 옛 계약 그대로 다시 보내야 답을 받음) | conformance · storage |
-| I3 | replay-parity · event-translations(두 버전이 섞인 장부의 재생, 나가는 길마다 지금 형식과 두 버전, 사슬 순서, 봉인의 거부, 번역 안의 손잡이, 실패와 더 새로운 버전의 거절, 장부 전체 검사) · content-erasure(비운 뒤의 재생이 지금의 표와 같음, 비운 칸은 검사가 문제로 보지 않음) · public-surface(공개 목록) · hook-writes(훅의 쓰기 거절과 그 한 줄, 공개 포트의 손잡이, 규칙의 쓰기, 장부 밖 손잡이, 숨긴 쓰기) · table-declarations(세 목록과 규칙의 대조, 묶음, 묶음 하나만 다시 만들기) · table-check(선언과 실제, 꺼져 있으면 아무 일도 없음) · rebuild-keys(외래 키로 다른 표에 번지는 재생의 거부, 지우는 동작이 없는 키는 데이터베이스가 하는 대로) · table-groups(묶음만 다시 만든 것과 전체를 다시 만든 것의 비교, 다시 만들지 않는 표가 옛값으로 돌아가지 않음, 사건이 없는 줄은 그대로) · table-group-property(무작위 선언과 장부마다 묶음의 재생이 전체 재생과 같음) · nested-entries(훅이 부른 명령의 쓰기를 훅의 것으로 세지 않음, 훅 자신의 쓰기는 그 곁에서도 잡음) | conformance(바뀐 표 알리기, 비우면 함께 바뀌는 표 알리기) · rebuild-keys(같은 장면을 Postgres에서, 스키마·파티션·상속) · event-translations · table-groups · nested-entries(같은 장면을 Postgres에서) · storage(SQLite의 외래 키가 꺼졌을 때) · crash-recovery · postgres-storage(훅의 쓰기 거절) · table-watch(SQLite의 임시 장치) · table-activity(Postgres 통계로 알 수 있는 것과 없는 것, 검사 모드, 묶음) |
-| I4 | execution-recheck · contracts · public-surface · hook-writes · event-translations(읽기와 재생 뒤에도 저장된 줄이 그대로) · attempts(거절이 장부 순번을 쓰지 않음, 지우기는 `execute` 안에서만, 지운 사실이 장부에) · content-erasure(내용만 비고 나머지는 그대로, 건수와 줄마다의 표시, 거절되면 흔적 없음, `execute` 밖과 공개 포트의 거절, 빈 선택의 거부, 없앤 칸의 옛 값이 커널의 어느 표에도 없음, 열린 계약은 경로를 대야 하고 남은 것이 있으면 실패, union은 제 모양의 표시만, 넓게 비운 것과 함께 쓴 작업의 건수, 오늘 저장한 결과는 그대로, 바꾸지 않는 엔진을 알아챔, 예외를 삼켜도 명령이 실패, 비운 값을 되돌리지 않음, 뜻이 있을 수 없는 요청은 사고 번호가 아니라 등록된 거절) | conformance(비울 수 없는 표, 시도 표의 순번, 내용만 바꾸기) · content-erasure(같은 장면을 Postgres에서) · boot(순번 2³¹을 넘겨 쓰기, 3세대로 올리기) · engine(옛 파일에 시도 표가 생김) |
-| I5 | execution-recheck(회수·축소·담당 해제·강등·비활성 각각) · identity(신원 포트 하나로 들어올 때와 실행할 때를 판정, 사용자 표가 없는 앱, 등록되지 않은 역할은 아무도 아님, 낡은 위임의 경우마다) · execution-identity(훅이 받는 담당 범위 — 명령, 묶음의 항목, 사전 점검, 되돌리기) · fingerprint-repair(권한을 계약보다 먼저 — 요청 키가 있든 없든, 묶음에서도) · review-replay · undo-race · undo-scenes(되돌리기 실행의 담당 해제·강등·비활성·위임 축소·회수·만료, 거절은 일반 명령과 같게) · query-scope(조회의 위임·대상·결과 행, 대상을 하나도 얻지 못한 검사는 그렇다고 말함) · visibility(위임 항목을 읽는 한 곳, 앱에 내준 것과 같은 함수) · `packages/mcp`의 identity(서버를 만든 뒤의 위임 회수·비활성·만료) | undo-scenes(같은 장면을 Postgres에서) · `@sudoke/identity`의 sqlite·postgres(비활성·강등·위임 회수 뒤의 토큰) |
-| I6 | refusal-classification · contracts · identity(계정을 읽지 못한 것과 아무도 아닌 것의 구별) · unexpected-errors · `packages/mcp`의 batch · identity · passthrough(도구로 보내도 같은 거절이 같은 말로 온다) · structure(MCP 표면은 공개된 것만 쓴다) · refusal-observer(던지거나 늦어도 답은 그대로) · unprepared-storage(준비되지 않은 데이터베이스 — 들어오는 문마다 같은 코드, 진단은 한 번) | conformance(준비되지 않은 저장소가 이름을 댐) · unprepared(Postgres에서 옛 세대·없는 표·거절된 DDL, 스크립트를 적용하면 같은 프로세스가 이어감, 보기만 하려고 열면 아무것도 만들지 않음) · conformance(`schemaStatus`, 보기만 하는 엔진은 모든 쓰기를 거절) · engine(SQLite 파일을 건드리지 않고 상태를 앎) |
-| I7 | async-interleaving · undo-race · write-line(기다리는 한도) · lane-time(줄을 쥔 시간 — 기다린 시간은 빼고, 묶음에 하나, 되돌리기, 차례가 온 뒤의 거절, 답과 저장된 결과에는 없음) · idle-limit(줄을 쥔 채 쉬는 명령 — 이름 있는 거절, 장부·표에 흔적 없음, 기록 한 건, 전체 길이는 세지 않음, 다시 만들기는 예외, 0이면 걸지 않음, 묶음과 되돌리기, 다음 쓰기의 차례, 안쪽 거절의 기록) | conformance(열린 쓰기와 시도의 기록 — 엔진이 밝힌 대로, 쉬는 한도) · idle-limit(같은 장면을 Postgres에서 — 한도에서 줄이 바로 풀림, 한도가 그 트랜잭션에만 걸림, 끊긴 연결이 풀에서 빠짐, 끊긴 뒤의 문장은 어디에서도 실행되지 않음, 다른 까닭으로 연결을 잃어도 프로세스가 죽지 않음, 역할이 정한 더 짧은 한도가 이기고 더 긴 한도는 새지 않음, 다시 만들기와 스냅샷은 서버의 한도를 이름 대고 끝남, 연결이 살아 있는 오류는 바로 답함) · lost-connection(문장이 도는 중에 연결이 끊기면 — 어댑터가 트랜잭션을 여는 모든 길에서 거절로 끝나고, 프로세스는 그대로이며, 연결이 하나뿐인 풀도 다음 요청을 받음) · request-storage(요청마다 다른 연결 — 포트 계약 전체, 동시 요청이 섞이지 않음, 줄은 그대로 하나, 끝나면 남는 연결이 없음, 닫다가 실패해도 요청의 답은 그대로, 포트만 아는 도구에게 연결을 열어 줌) · engine · boot · postgres-storage(긴 커맨드가 열려 있는 동안의 거절과 사전 점검) · lane-time(같은 장면을 Postgres에서) · undo-scenes(Postgres에서 미리보기 도중에 커밋된 쓰기) |
-| I8 | attempts(갈래마다 정확히 한 건, 어디에) · nested-entries(바깥 명령이 실패해도 남는 안쪽 거절의 기록) · marks(비밀이 기록·관찰자·저장된 결과·미리보기에 없음, 재전송이 빠진 것을 말함) · marks-records(모양이 다른 값은 통째로, 미리보기는 비밀을 품은 묶음째, 계약이 모르는 칸은 이름만, 계약 없는 명령은 입력 없이, 거절 문장의 키, 표시를 잃는 zod 메서드) · content-erasure(입력과 이름, 거절 문장을 비워도 누가·무엇을·결과·코드는 남음, 비운 저장 결과의 재전송) · contracts(기록 실패 세 갈래) · ledger-display · unexpected-errors · write-line | conformance(시각 형식, 시도 표) · nested-entries(같은 장면을 Postgres에서) · storage · postgres-storage(동시 재전송) · operation-ledger(Postgres의 어느 줄에도 비밀이 없음) · `@sudoke/identity`의 sqlite·postgres(비밀번호와 해시가 커널의 어느 표에도 없음, 옛 해시를 장부에서 빼는 절차 전체 — 단계마다 모두 가장 새 비밀번호로 들어가고 옛 것으로는 못 들어감, 옛 버전이 복사 뒤에 바꾼 비밀번호, 마지막 단계의 거부) |
-| I9 | contract-check · fingerprint · fingerprint-repair(봉인은 계약마다 한 번만 읽고 다음 조립에 남기지 않음, 계약 쌍마다 같아야 하는지 달라야 하는지, 두 프로세스의 같은 지문, 시각에서 나온 기본값은 적는 모양과 상관없이 동적, 미리 잡아 둔 시계의 지금 시각도 동적, 바꿔 둔 `Date`·`Temporal.Now`의 원상 복구와 앱이 쥔 것의 진짜 시각, 읽을 수 없는 계약의 봉인 거부, 내장 형식은 이름으로) · query-scope(지문 고정) · review-fingerprint · zod4-contract · event-recording(모르는 칸을 버리는 형식의 봉인 거부) · marks(비밀이 든 사건 형식의 봉인 거부, 표시한 계약만 지문이 움직임) | storage · postgres-storage |
-| I10 | undo-scenes("뒤의 것을 먼저 되돌리라"는 안내대로 하면 앞의 것이 풀린다, 무엇이 되돌렸고 지금 무엇을 되돌릴 수 있는지를 사슬의 어느 깊이에서나) · docs-undo-example(안내의 보상 명령 — 되돌릴 기록을 순번으로 받을 때만 값이 맞고, "마지막 기록"을 찾으면 `ok`라 답하고 틀린 값을 쓴다) · registry-integrity · contracts · catalog-api · visibility · query-scope(보이는 조회 = 부를 수 있는 조회) · `packages/mcp`의 listing(등록한 명령이 그대로 도구, 도구 목록과 답을 글자까지 고정) · passthrough(보이는 도구 = 부를 수 있는 조회) · releases · contract-diff · fingerprint-repair(사건 형식과 카탈로그 지문, 옛 세대의 지문과 명세, 역할 순서, 실제로 적용되는 전이) · transitions · diagnostics(부팅이 하는 말과 목록이 같다, 이름이 비밀 같은 칸 — 참·거짓과 정해진 글자뿐인 칸은 빼고, 커널 밖에서 보탠 것) · marks(표시가 공개된 모양에 보임) | — |
-| 구조 | structure(순환·층·엔진 무관) · storage-wrapping(포트를 감쌀 때 따로 다룰 멤버의 목록이 타입과 문서에서 같음, 목록대로 줄 세운 감싸기는 돌고 `observe`를 줄에 넣으면 멈춤) · package-list(패키지 목록은 한 곳) · kernel-version(커널이 말하는 판과 package.json, 짝이 안 맞는 커널 위에서 네 패키지가 처음 쓰일 때 하는 말) · source-language(npm에 실리는 것은 영어) · docs-*(문서의 예제·링크·코드) · `packages/dev-checks`의 시험(앱 쪽 도구가 보는 것: check-app — 봉인의 거부와 진단, 커널·zod가 한 벌인지, peer 범위 / check-ledger — 장부 전체의 번역·표 선언·묶음 비교와 줄을 쥔 시간, 복사본이라고 말해야 돎, 사건이 없는 장부는 "문제 없음"이 아님 / collect-lines — 훅이 삼킨 쓰기 거절의 줄 / db-status — DB가 준비됐는지와 적용할 문장, 아무것도 쓰지 않음 / per-request-app — 요청 안에서만 연결이 있는 앱에서도 위의 두 도구가 돎 / check-domain — 커널의 표를 건드리는 SQL, 폴더 구조는 켠 앱만 / app-install — 발행 전 판을 npm workspaces인 앱에 깔아도 저마다 한 벌이고 앱의 파일은 그대로) | — |
+| I1 | contracts, undo-atomicity, attempts | conformance, crash-recovery |
+| I2 | contracts, contract-check, protocol-options, request-hash | conformance, storage |
+| I3 | replay-parity, event-translations, content-erasure, public-surface, hook-writes, table-declarations, table-check, rebuild-keys, table-groups, table-group-property, nested-entries | conformance, rebuild-keys, event-translations, table-groups, nested-entries, storage, crash-recovery, postgres-storage, table-watch, table-activity |
+| I4 | execution-recheck, contracts, public-surface, hook-writes, event-translations, attempts, content-erasure | conformance, content-erasure, boot, engine |
+| I5 | execution-recheck, identity, execution-identity, fingerprint-repair, review-replay, undo-race, undo-scenes, query-scope, visibility | undo-scenes; `identity`: sqlite, postgres; `mcp`: identity |
+| I6 | refusal-classification, contracts, identity, unexpected-errors, refusal-observer, unprepared-storage | conformance, unprepared, engine; `mcp`: batch, identity, passthrough, structure |
+| I7 | async-interleaving, undo-race, write-line, lane-time, idle-limit | conformance, idle-limit, lost-connection, request-storage, engine, boot, postgres-storage, lane-time, undo-scenes |
+| I8 | attempts, nested-entries, marks, marks-records, content-erasure, contracts, ledger-display, unexpected-errors, write-line | conformance, nested-entries, storage, postgres-storage, operation-ledger; `identity`: sqlite, postgres |
+| I9 | contract-check, fingerprint, fingerprint-repair, query-scope, review-fingerprint, zod4-contract, event-recording, marks | storage, postgres-storage |
+| I10 | undo-scenes, docs-undo-example, registry-integrity, contracts, catalog-api, visibility, query-scope, releases, contract-diff, fingerprint-repair, transitions, diagnostics, marks | `mcp`: listing, passthrough |
+| Structure | structure, storage-wrapping, package-list, kernel-version, source-language, docs-consistency, docs-examples, docs-guide-app | `dev-checks`: its tests |
 
-**채점 규칙**
+"conformance" is the suite every engine runs (`storage-conformance.ts`).
 
-- 통과는 **경우의 수마다** 확인했다는 뜻이다. I5가 예다: 위임 회수만 확인하던 동안 담당 해제는 걸리지 않고 있었다.
-- 고친 것에는 **예전 코드에서 실패하는 시험**을 붙인다. 처음부터 통과하는 시험은 아무것도 증명하지 않는다.
-- 실패하는 모습이 바뀌는 변경(잠금, 제한 시간, 동시성)은 그 오류 경로를 다시 확인한다.
-- 주석에 적힌 이유("여기는 다시 계산하지 않는다")는 검증을 건너뛸 면허가 아니라 검증할 후보다.
-- 시험의 대상은 코드가 아니라 **주장**이다. "이 주장이 거짓이라면 어떤 장면인가"를 먼저 정한다.
+**How to judge a test**
 
-## 4. 변경 등급
+- Passing means **every case** was tried. While I5 tested only revoked delegations, a removed assignment went unnoticed.
+- A fix comes with a test that **fails on the old code**.
+- A change to how something fails (locks, limits, concurrency) means testing that failure again.
+- A reason in a comment ("no need to compute this again here") is a candidate for a test, not a permission to skip one.
+- Test the **claim**, not the code: first ask in which situation it would be false.
 
-| 대상 | 가벼운 변경 | 무거운 변경 |
+## 4. Light and heavy changes
+
+| What | Light | Heavy |
 |---|---|---|
-| 커맨드 입력·출력 | 선택 필드 추가 | 필수 필드 추가, 제거, 이름 바꾸기 |
-| 쿼리 출력 | 필드 추가 | 제거, 타입 변경 |
-| 사건 형식 | 선택 필드 추가 — 버전도 번역기도 필요 없고 발행 검사(`validateReleaseManifest`)도 통과한다. 기본값이 있는 필드는 선택 필드가 아니다(옛 사건에는 그 값이 없다) | 그 밖의 전부. 할 수 있지만 **버전을 올리고 번역기를 함께** 등록해야 한다(`registerEventVersions` · `registerEventTranslations`). 번역기가 빠지면 봉인이 거부하고, 실제 장부의 옛 줄은 `verifyEventTranslations`로 확인한다. 새 버전으로 쓴 사건은 앱의 앞 버전이 읽지 못한다 |
-| 거절 모양, 9단계 순서 | 칸 추가 | 모양이나 순서의 변경 |
-| 오류 코드 | 추가, 설명 수정 | 없애기, 뜻 바꾸기 |
-| 저장소 포트 | 선택 메서드 추가 | 필수 메서드나 의미의 변경. 엔진이 모두 함께 움직인다 |
-| 되돌리기 정책 | 이유 문장 수정 | 가능↔불가능 전환, 핸들러 버전 |
-| **계약 지문을 만드는 코드** | — | 전부. 같은 계약의 지문이 달라지면 **모든 앱의 모든 쓰기가 한 번씩 거절된다**. 그래서 고칠 것을 모아 한 번에 하고, 지문 앞의 세대 표시(`catalog.ts`의 `REVISION_SCHEME`, 지금은 `r2:`)를 올린다 |
+| Command input and output | an optional field more | a required field more, a removal, a new name |
+| Query output | a field more | a removal, another type |
+| Event format | an optional field more, without a new version. A field with a default is not optional: old events lack the value | everything else. It takes a new version **and** a translator (`registerEventVersions`, `registerEventTranslations`); check a real ledger with `verifyEventTranslations`. The previous version of the app cannot read events of the new one |
+| Shape of refusals, order of the stages | a field more | anything else |
+| Error codes | a new one, a better description | a removal, another meaning |
+| Storage port | an optional method more | a required method, another meaning. All engines move together |
+| Undo policy | the wording of a reason | possible to impossible or back, the version of a handler |
+| **Code that makes contract fingerprints** | — | everything. When the fingerprint of an unchanged contract moves, **every write of every app is refused once**. Collect such changes, make them at once, and raise the generation (`REVISION_SCHEME` in `catalog.ts`, now `r2:`) |
 
-커널이 0.x인 동안 무거운 변경은 minor로, 가벼운 변경은 patch로 올린다.
+While the kernel is 0.x, a heavy change is a minor version and a light one a patch.
 
-## 5. 커널에 넣을 자격
+## 5. What may enter the kernel
 
-새 능력이 커널에 들어가려면 다섯 가지를 모두 만족해야 한다.
+A new capability has to meet all five:
 
-1. **업무를 모른다.** 업무 용어 없이 빈칸으로 표현할 수 있어야 한다.
-2. **쓰기는 게이트를 지난다.** 커널이 스스로 쓰는 경우에도 그렇다. 예외는 없다. 첫 계정은 게이트를 통과할 신원이 아직 없어서 게이트 밖에서 만들지만, 그것은 커널이 아니라 `@sudoke/identity`(또는 앱)의 일이다.
-3. **불변식이 유지된다.** 3장의 해당 칸을 채울 수 없다면 먼저 이 문서를 고친다.
-4. **스스로 설명한다.** 카탈로그나 계약에 쓰임이 드러나지 않는 기능은 넣지 않는다.
-5. **물리에 기대지 않는다.** 저장 엔진, 파일 시스템, 비밀 저장소를 import하지 않는다. 신원을 증명하는 방법(비밀번호, 토큰)과 서피스의 프로토콜(HTTP, MCP)도 마찬가지로 밖에 둔다.
+1. **It does not know the business.** It can be put as an open question without business terms.
+2. **Its writes pass the gate**, the kernel's own included. The first account is made outside the gate because there is nobody yet to pass it, but that is the work of
+   `@sudoke/identity` or the app.
+3. **The invariants hold.** If section 3 has no row for it, change this page first.
+4. **It explains itself.** What does not show in the catalog or a contract stays out.
+5. **It does not lean on the physical world.** No import of a storage engine, a file system or a secret store. Proof of identity (passwords, tokens) and the protocols of surfaces (HTTP, MCP) stay outside
+   too.
 
-## 6. 물리 계층
+## 6. The storage layer
 
-커널은 저장소 포트(`StoragePort`)로 **필요한 능력만** 말하고, 구현은 별도 패키지가 맡는다. 조립이 가장 먼저 등록한다.
+The kernel states **what it needs** in the storage port (`StoragePort`), and a package provides it. Assembly registers it first. What an engine must do, what it may offer in addition, and the test suite are
+in [Storage port](../../packages/kernel/docs/storage-port.md).
 
 | | |
 |---|---|
-| 커널이 요구하는 것 | 쓰기 잠금을 먼저 잡는 트랜잭션 · 모든 쓰기가 서는 한 줄 · 순번이 붙은 내구성 있는 장부 · 같은 키에 결과 하나 · 작업 단위 조회와 읽기 스냅숏 · 장부 옆의 시도 표(`attemptLog` — 쓰기 줄에 서는지는 엔진이 밝힌다) · 준비되지 않았으면 그렇다고 이름을 대기(`STORAGE_NOT_PREPARED`, 문장은 운영자가 읽을 진단) · 줄을 쥔 채 쉬는 쓰기를 한도에서 되돌리고 이름을 대기(`STORAGE_IDLE_LIMIT`). 한도가 없는 엔진도 돌지만 시험 묶음에 그렇다고 밝힌다 |
-| 있으면 쓰는 것 | 어떤 코드가 도는 동안 바뀐 표 알리기(`tableActivity`). 검사 모드만 쓰고, 없는 엔진에서는 검사 모드가 켜지지 않는다. 아무도 묻지 않으면 엔진은 아무 일도 하지 않는다 · 비우면 함께 바뀌는 다른 표 알리기(`changedByEmptying`). 재생 직전에 묻고, 없는 엔진에서는 묻지 않고 재생한다 · 기록된 줄의 내용 바꾸기(`contentRewrite`). 내용 비우기만 쓰고, 없는 엔진에서는 그 두 함수가 거절한다 · 지금 어떤 상태인지 말하기(`schemaStatus`)와 손으로 적용할 문장(`schemaSql`). 앱의 시작 검사와 `db-status` 도구가 쓰고, 도구는 엔진을 "보기만"으로 연다(`Symbol.for('sudoke.look-only')` — 아무것도 만들지 않고 모든 쓰기를 DB가 거절한다) |
-| 구현 | `@sudoke/infra-sqlite`(파일 하나, 프로세스 안 대기열) · `@sudoke/infra-postgres`(자문 잠금, 표준 연결 문자열만 있으면 된다. 연결이 요청보다 오래 살 수 없는 런타임에서는 `requestPostgresStorage`가 요청마다 연결을 따로 연다) |
-| 바꾸려면 | 포트 계약을 지키는 패키지를 새로 쓴다. [저장소 포트](../../packages/kernel/docs/storage-port.md)에 요구 사항과 모든 엔진이 도는 시험 묶음이 있다 |
-| 커널 밖에 두는 것 | 트랜잭션이 없는 저장소(키-값 저장소 등)는 이 포트를 구현할 수 없다 |
-| 앱이 정하는 것 | 데이터 위치, 비밀 공급, 배포 모양 |
+| Implementations | `@sudoke/infra-sqlite` (one file, a queue in the process) and `@sudoke/infra-postgres` (an advisory lock, any standard connection string; `requestPostgresStorage` opens a connection per request where none can outlive one) |
+| Cannot implement it | storage without transactions, such as key-value stores |
+| Up to the app | where the data is, how secrets are supplied, how it is deployed |
 
-**계정은 저장소 포트의 일이 아니다.** 신원 포트(`registerIdentitySource`)로 따로 받는다. 엔진은 계정 표를 만들지 않고 요구하지도 않는다. `users` 표의 주인은 `@sudoke/identity`다. 위임 표는 커널의 것이다. 포트의 서버 비밀(`jwtSecret`)은 재전송 판별과 되돌리기 계획의 해시 열쇠이고, 커널은 그것으로 아무것도 서명하지 않는다.
+- **The port is asynchronous.** An asynchronous contract can wrap a synchronous engine, not the other way round.
+- **Accounts are not the port's business.** They come through the identity port (`registerIdentitySource`). An engine neither creates nor needs a table of accounts: `users`
+  belongs to `@sudoke/identity`, the table of delegations to the kernel.
+- **The server secret** of the port (`jwtSecret`) is a hash key for recognizing resends and undo plans. The kernel signs nothing with it.
+- **Files** are outside the atomicity of the gate. The ledger holds facts (name, size, checksum), the bytes are in the app's storage. A command confirms an upload by its checksum, and files
+  nobody registered are cleaned up from time to time.
 
-포트는 비동기다. 비동기 계약은 동기 엔진도 감쌀 수 있지만 반대는 안 된다.
+## 7. Modules
 
-**파일**은 게이트의 원자성 밖에 있다. 장부에는 사실(이름, 크기, 체크섬)만 남기고, 바이트는 앱의 저장소에 둔다. 올린 뒤 커맨드가 체크섬을 맞춰 확정하고, 등록되지 않은 파일은 주기적으로 치운다.
+`packages/kernel/src` is flat. `structure.test.ts` keeps the layers; a layer calls only those below it.
 
-## 7. 커널 안의 모듈
-
-`packages/kernel/src`는 폴더 없이 평평하고, 층은 시험(`structure.test.ts`)이 지킨다. 위의 것이 아래 것을 부른다.
-
-| 층 | 모듈 |
+| Layer | Modules |
 |---|---|
-| 공개 | `index`(앱이 보는 전부). 서피스는 여기에 없다 — MCP 서버도 `index`가 내놓은 것만 쓰는 별도 패키지(`@sudoke/mcp`)이고, 커널은 MCP SDK를 모른다 |
-| 들어오는 문 | `gate`(쓰기의 순서) · `queries` · `undo` |
-| 게이트의 부품 | `gate-checks`(2~7단계) · `redelivery` · `idempotency` · `execution-core`(8~9단계) · `gate-audit`(시도의 기록과 거절의 출구) · `refusal-observer`(앱이 거절에 반응하는 자리) · `kernel-work`(`execute`가 커널에 시킨 일을 성공 감사에 싣기) · `content-erasure`(내용 비우기 — 기록된 줄의 내용을 바꾸는 유일한 곳) · `named-fields`(앱이 경로로 댄 칸을 값에서 빼고 계약에서 찾기) · `gate-results` · `incidents`(예상하지 못한 오류) · `undo-plan` · `permissions` · `hook-mark`(훅이나 번역기가 도는 중이라는 표시와 거절한 쓰기의 한 줄) · `table-check`(검사 모드 — 바뀐 표와 선언의 대조) |
-| 조립과 공개 문서 | `assembly`(전체 검사와 봉인) · `contract-check`(모든 계약을 읽어 거부할 것과 알릴 것을 찾기) · `diagnostics`(받아들이되 알릴 것 — 커널 밖의 패키지와 앱도 `registerAssemblyDiagnostic`으로 보탠다) · `catalog` · `inventory` · `visibility` · `protocol` · `releases` · `contract-diff` |
-| 앱이 채우는 빈칸 | `registry` · `policy` · `event-translations`(사건을 지금 형식으로 읽는 한 곳, 번역 사슬의 대조, 장부 전체 검사) · `projections`(투영의 등록·적용·재생) · `projection-tables`(표 선언의 대조와 묶음, 비울 수 없는 까닭) · `field-undo` · `options` |
-| 신원 | `identity`(신원 포트, 신원의 조립과 실행 시점의 재확인, 위임이 살아 있는지의 판정) |
-| 바닥 | `state` · `types` · `version`(커널의 판 — 이 커널 위에서 도는 패키지가 짝을 확인한다) · `storage`(포트, `db`, 장부 밖 손잡이) · `table-names` · `write-turn`(쓰기 차례 기다리기, 줄을 쥔 시간 재기, 되돌아간 트랜잭션 안의 거절 기록 다시 적기) · `unprepared`(준비되지 않은 데이터베이스의 거절과 진단) · `idle-end`(줄을 쥔 채 쉬다 끊긴 쓰기의 거절) · `ledger` · `attempts`(시도의 기록·읽기·지우기) · `operation-meta` · `operation-effect`(되돌려진 작업과 그 보상은 세지 않는다 — 봉투의 연결로만 판정) · `request-options` · `canonical` · `contract-tree` · `contract-shape`(zod 내부를 읽는 유일한 파일, 표시를 붙이고 읽는 곳) · `other-time`(기본값을 다른 시각에 읽어 보기) · `contract-marks`(표시된 자리 찾기, 값에서 남길 것, 거절 문장) |
+| Public | `index`: everything an app sees. Surfaces are not here; `@sudoke/mcp` is a package that uses `index` only |
+| Entrances | `gate` (the order of a write), `queries`, `undo` |
+| Parts of the gate | `gate-checks` (stages 2 to 7), `execution-core` (8 and 9), `redelivery`, `idempotency`, `gate-audit` (records, and the exit of refusals), `gate-results`, `refusal-observer`, `incidents`, `kernel-work`, `content-erasure` (the only place that changes recorded content), `named-fields`, `undo-plan`, `permissions`, `hook-mark`, `table-check` |
+| Assembly and what is published | `assembly` (checks the whole, seals), `contract-check`, `diagnostics`, `catalog`, `inventory`, `visibility`, `protocol`, `releases`, `contract-diff` |
+| What the app fills in | `registry`, `policy`, `event-translations`, `projections`, `projection-tables`, `field-undo`, `options` |
+| Identity | `identity` (the port, checking again at execution, whether a delegation is alive) |
+| Ground | `state`, `types`, `version`, `storage`, `table-names`, `write-turn` (waiting in the line, measuring it), `unprepared`, `idle-end`, `ledger`, `attempts`, `operation-meta`, `operation-effect`, `request-options`, `canonical`, `contract-tree`, `contract-shape` (the only file that reads the inside of zod), `other-time`, `contract-marks` |
 
-- 실행 시점의 순환 import는 없다.
-- 등록부는 기록하고 찾아 줄 뿐이다. 전체를 판정하는 일은 `assembly`가, 공개하는 일은 `catalog`가 한다.
-- 되돌리기는 게이트의 부품을 함께 쓰되 게이트의 문을 다시 지나지 않는다. 트랜잭션 안에서 한 번에 끝나야 하기 때문이다.
+- There is no circular import at run time.
+- The registry stores and finds. Judging the whole is up to `assembly`, publishing to `catalog`.
+- Undo shares the parts of the gate but does not pass its entrance again, because it has to end within one transaction.

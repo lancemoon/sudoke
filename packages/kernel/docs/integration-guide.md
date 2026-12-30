@@ -1,8 +1,8 @@
 # Integration guide — REST, MCP and identity
 
-How a surface connects to the kernel. A surface does four things: it finds out who is calling, hands the
-request over **exactly as received**, returns what the kernel answered, and serves the catalog. It
-re-implements no rule: every check you add here is a second opinion that will disagree with the gate one day.
+How a surface connects to the kernel. A surface does four things: it finds out who is calling, hands the request over
+**exactly as received**, returns what the kernel answered, and serves the catalog. Do not repeat rules here: every check
+you add is a second opinion that will disagree with the gate one day.
 
 1. [A REST surface](#1-a-rest-surface)
 2. [The client](#2-the-client)
@@ -13,10 +13,10 @@ re-implements no rule: every check you add here is a second opinion that will di
 
 ## 1. A REST surface
 
-The whole surface, on the web-standard `Request` and `Response`. It runs on Node, Workers, Next.js route
-handlers and most frameworks; import it after the app is assembled. The login and the token are those of
-[`@sudoke/identity`](https://www.npmjs.com/package/@sudoke/identity); with an identity provider the two lines that use them
-[look different](#5-authenticating-callers-yourself), and nothing else does.
+This is the whole surface, on the web-standard `Request` and `Response`. It runs on Node, Workers, Next.js route
+handlers and most frameworks. Import it after the app is assembled. Login and tokens are those of
+[`@sudoke/identity`](https://www.npmjs.com/package/@sudoke/identity); with an identity provider only the two lines that
+use them [look different](#5-authenticating-callers-yourself).
 
 <!-- runnable: rest.ts -->
 ```ts
@@ -69,16 +69,15 @@ export async function handle(request: Request): Promise<Response> {
 }
 ```
 
-- **Never clean up a request.** A line like `dryRun: body.dryRun === true` turns a client's `"true"` into a
-  real write. Pass everything on: the kernel refuses what it cannot read, in the same words on every surface,
-  and records it.
+- **Never clean up a request.** A line like `dryRun: body.dryRun === true` turns a client's `"true"` into a real write.
+  Pass everything on: the kernel refuses what it cannot read, in the same words on every surface, and records it.
 - **Throttle the login.** Nothing counts failed attempts for you. Limit them per account and per address.
 - **Limit the body size** and the request rate where your platform does it best.
-- An **exception** from one of these calls means the assembly or the storage is broken. Answer 5xx and look at
-  the log. (`gate.storage_not_prepared` says that the database lacks its schema step. `login` and `identityFromToken` throw it as a
-  `GateError`, and so they do while the app has no secret for its tokens; `refusalShapeOf` makes an answer of it.) That includes `identityFromToken`: it answers `null` only for a token that identifies nobody, and
-  throws when the accounts cannot be read. Never turn that into a 401 — a client that reads 401 signs the
-  person out.
+- **Answer an exception with 5xx**, never with 401, and look at the log. It means that the assembly or the storage is
+  broken. A client that reads 401 signs the person out. `identityFromToken` answers `null` only for a token that
+  identifies nobody, and throws when the accounts cannot be read.
+- `login` and `identityFromToken` throw a `GateError` when the database lacks its schema step
+  (`gate.storage_not_prepared`) or the app has no secret for its tokens. `refusalShapeOf` makes an answer of it.
 - A route that answers **something of its own** refuses in the kernel's words with the
   [surface tools](surface-development-guide.md#routes-you-write-by-hand).
 
@@ -112,26 +111,30 @@ export function client(token: string, send: typeof fetch = fetch, base = '') {
 }
 ```
 
-- **`gate.contract_changed` means: read again, then decide.** Resending at once with the new revision passes
-  the check and may still do something else than the user meant — an amount that is now in cents, say. Resend
-  without asking only when you can prove the meaning did not change. It is told only to a caller who may run the command;
-  the others get the refusal of their role or delegation, whatever contract they send.
-- **Expect it once per command after some kernel upgrades.** When the way revisions are computed changes, every revision moves
-  although no contract did (`r1:…` → `r2:…` in 0.15). The recovery is the same.
-- **After a lost response, resend the same request with the same `requestKey`**, and with the `contract` it was built with. The kernel
-  answers the stored result. The contract is part of the request: with a newer revision under the same key it is another one, and
-  refused with `gate.idempotency_key_conflict`. A client that keeps requests across a reload keeps their contract too. If the old one
-  is refused with `gate.contract_changed`, the request had not run.
-- **A secret is answered once.** A temporary password or a new token is marked secret in the catalog (`marks: ['secret']`) and is not in
-  the stored result. A resend succeeds without it and names it in `omitted: ['temporaryCode']`. Do not show an empty field:
-  say that the work is done and the code cannot be shown again, and offer to issue another one.
-- **After `gate.busy`, wait a second or two and resend with the same `requestKey`.** Nothing was run; other writes
-  were in the way. **After `gate.idle_limit` do not**: the command was too slow by itself, and may already have asked somebody outside for something.
-- **Reload the catalog** when `meta.catalogRevision` or `meta.viewRevision` in an answer differs from the one
-  you hold. `viewRevision` also moves when the user's rights do.
+Show `reason` to people; decide by `code` and `recovery.action`.
+
+- **After `gate.contract_changed`, read again, then decide.** Resending at once with the new revision passes the check
+  and may still do something else than the user meant, for example with an amount that is now in cents. Resend without
+  asking only when you can prove the meaning did not change. Only a caller who may run the command is told; the others
+  get the refusal of their role or delegation, whatever contract they send.
+- **Expect it once per command after some kernel upgrades.** When the way revisions are computed changes, every revision
+  moves although no contract did (`r1:…` → `r2:…` in 0.15). The recovery is the same.
+- **After a lost response, resend the same request with the same `requestKey`** and the `contract` it was built with.
+  The kernel answers the stored result. The contract is part of the request: a newer revision under the same key is
+  refused with `gate.idempotency_key_conflict`. A client that keeps requests across a reload keeps their contract too.
+  If the old one is refused with `gate.contract_changed`, the request had not run.
+- **A secret is answered once.** A temporary password or a new token is marked secret in the catalog
+  (`marks: ['secret']`) and is not in the stored result. A resend succeeds without it and names it in
+  `omitted: ['temporaryCode']`. Do not show an empty field: say that the work is done and the code cannot be shown
+  again, and offer to issue another one.
+- **After `gate.busy`, wait a second or two and resend with the same `requestKey`.** Nothing was run; other writes were
+  in the way.
+- **After `gate.idle_limit`, do not resend.** The command was too slow by itself, and may already have asked somebody
+  outside for something.
+- **Reload the catalog** when `meta.catalogRevision` or `meta.viewRevision` in an answer differs from the one you hold.
+  `viewRevision` also moves when the user's rights do.
 - **Ask first with `dryRun: true`** to explain why a button is disabled, or before a risky step.
 - **"Undo" right after a write** starts from the answer's `operation.seq`. Never search the history for it.
-- Show `reason` to people; decide by `code` and `recovery.action`.
 
 ## 3. History and polling
 
@@ -151,12 +154,12 @@ registerQuery({
 })
 ```
 
-`readLedger` removes secret fields. It does not know who may see which row: filter in the handler. To react to
-changes, poll with `after` = the last sequence you saw, in ascending order — sequences become visible in
-commit order, so none is skipped.
+- `readLedger` removes secret fields. It does not know who may see which row: filter in the handler.
+- To react to changes, poll with `after` = the last sequence you saw, in ascending order. Sequences become visible in
+  commit order, so none is skipped.
 
-A screen that shows attempts, for support or for an audit, reads two places: successes are in the ledger, and refusals,
-dry runs and redeliveries are not. (Those recorded before 0.15 are, and `readLedger` goes on returning them.)
+A screen that shows attempts, for support or for an audit, reads two places: successes are in the ledger; refusals, dry
+runs and redeliveries are in `attempts`. (Those recorded before 0.15 are in the ledger, and `readLedger` returns them.)
 
 <!-- runnable: attempts.ts -->
 ```ts
@@ -180,9 +183,9 @@ To react to a refusal when it happens, register a [refusal observer](reference.m
 
 ## 4. MCP
 
-An MCP server is a package of its own, [`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md), built on what the kernel exports. It turns every
-command and query into a tool, beside `catalog` · `catalog_status` · `catalog_changes` · `command_contract` · `batch` · `undo_status` ·
-`undo_preview` · `undo_execute`:
+[`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md) is a package of its own, built on what the kernel exports. It
+turns every command and query into a tool, beside `catalog` · `catalog_status` · `catalog_changes` · `command_contract`
+· `batch` · `undo_status` · `undo_preview` · `undo_execute`:
 
 ```ts
 import { buildMcpServer } from '@sudoke/mcp'
@@ -191,13 +194,15 @@ const server = await buildMcpServer(appInfo, { resolveIdentity }) // who is call
 ```
 
 Its README has the whole [HTTP route](https://unpkg.com/@sudoke/mcp/README.md#over-http), how to
-[publish less](https://unpkg.com/@sudoke/mcp/README.md#publishing-less) and the stop switch for writes. The rules above hold for it
-too: it hands requests on as they were sent, and refuses in the kernel's words. An app that writes its own MCP server, or has none, does not install it.
+[publish less](https://unpkg.com/@sudoke/mcp/README.md#publishing-less) and the stop switch for writes. It follows the
+rules above: it hands requests on as they were sent, and refuses in the kernel's words. An app that writes its own MCP
+server, or has none, does not install it.
 
 ## 5. Authenticating callers yourself
 
-The kernel checks no password and no token. It asks one question, "who is this id now", and the app registers what answers it.
-`@sudoke/identity` is one answer. An app whose accounts live in an identity provider writes its own and installs no such package.
+The kernel checks no password and no token. It asks one question, "who is this id now", and the app registers what
+answers it. `@sudoke/identity` is one answer. An app whose accounts live in an identity provider writes its own and does
+not install that package.
 
 **Accounts stay where they are.** Register an identity source that reads the provider's:
 
@@ -210,16 +215,17 @@ registerIdentitySource({
 })
 ```
 
-- The kernel asks it for every identity, and once more **inside the transaction of every write**. A role that was taken away counts at once,
-  unless the source keeps an old answer.
-- `role` has to be a registered one. With any other, and with `active` other than `true`, the account is nobody. An
-  unregistered role is said once on the standard error (`identity.role_not_registered`).
-- It runs while the kernel handles a request, where `db` refuses to write ([reference](reference.md#5-reads)). What it wants to note
-  on the way, such as the time an account was last seen, it writes through `outsideLedger(table)`.
-- When the accounts cannot be read, let the error out. The caller is then told to retry. `undefined` means that there is no such account.
+- The kernel asks it for every identity, and once more **inside the transaction of every write**. A role that was taken
+  away counts at once, unless the source keeps an old answer.
+- `role` has to be a registered one, and `active` has to be `true`. Otherwise the account is nobody. An unregistered
+  role is said once on the standard error (`identity.role_not_registered`).
+- `undefined` means that there is no such account. When the accounts cannot be read, let the error out: the caller is
+  then told to retry.
+- It runs while the kernel handles a request, where `db` refuses to write ([reference](reference.md#5-reads)). To note
+  something on the way, such as the time an account was last seen, write through `outsideLedger(table)`.
 
-**Verify the provider's token yourself**, with the provider's keys, audience and expiry. Then let the kernel
-load the account, and add what only the session knows:
+**Verify the provider's token yourself**, with the provider's keys, audience and expiry. Then let the kernel load the
+account, and add what only the session knows:
 
 ```ts
 async function identityOf(token: string): Promise<Identity | null> {
@@ -231,17 +237,16 @@ async function identityOf(token: string): Promise<Identity | null> {
 const server = await buildMcpServer(appInfo, { resolveIdentity: () => identityOf(bearerTokenOf(request)) })
 ```
 
-An agent of yours acts under a [delegation](domain-development-guide.md#8-accounts-and-delegations). Once your surface knows which one,
-`loadIdentity(ownerId, { delegationId })` answers the agent's identity: the owner's rights, narrowed to the entries of the row, and `null` when the
-delegation is not this owner's, revoked or expired. **Pass the delegation whenever there is one**: without it the answer is the owner, with every right.
-
-Never use the provider's signing secret as that of `@sudoke/identity` to make its tokens pass
-`identityFromToken`: that function knows nothing of audiences or assurance levels.
-
-A resolver that answers `null` or throws has identified nobody, and the caller is told to sign in again. One
-error is different: when the accounts cannot be read, `loadIdentity` throws a `GateError` that says so. Let it
-pass, as `identityOf` above does. The MCP surface answers it as `gate.execution_failed` with
-`recovery: retry`, and a REST surface answers 5xx: a database that is down must not sign everybody out.
+- **Pass the delegation whenever there is one**: `loadIdentity(ownerId, { delegationId })`. An agent of yours acts under
+  a [delegation](domain-development-guide.md#8-accounts-and-delegations), and its identity has the owner's rights,
+  narrowed to the entries of the row. The answer is `null` when the delegation is not this owner's, revoked or expired.
+  Without `delegationId` the answer is the owner, with every right.
+- Never use the provider's signing secret as that of `@sudoke/identity` to make its tokens pass `identityFromToken`:
+  that function knows nothing of audiences or assurance levels.
+- A resolver that answers `null` or throws has identified nobody, and the caller is told to sign in again. The exception
+  is the `GateError` that `loadIdentity` throws when the accounts cannot be read. Let it pass, as `identityOf` does. MCP
+  answers it as `gate.execution_failed` with `recovery: retry`, and a REST surface answers 5xx, so a database that is
+  down does not sign everybody out.
 
 **Require a strong session** where it matters:
 
@@ -250,11 +255,11 @@ pass, as `identityOf` above does. The MCP surface answers it as `gate.execution_
 ```
 
 - A session whose `assurance` is not in the list is refused with `gate.assurance_required` (queries:
-  `query.assurance_required`) and `recovery: reauthenticate` — the moment to start your second factor.
+  `query.assurance_required`) and `recovery: reauthenticate`. That is the moment to start your second factor.
 - The kernel compares names only. If `aal3` implies `aal2`, list both.
 - An identity without an assurance, such as one from `identityFromToken`, never meets a requirement.
-- Such commands are hidden from weaker sessions, in the catalog and in the tool list, and a stored result is
-  not replayed to one.
+- Such commands are hidden from weaker sessions, in the catalog and in the tool list, and a stored result is not
+  replayed to one.
 - Rules that need more than a list ("a second factor only for other people's records") belong in your policy's
   `authorize`, which receives the same identity.
 
@@ -264,15 +269,14 @@ date, can be revoked, and names the agent in the audit.
 
 ## 6. Serverless and hot reload
 
-- **Assemble once per module instance**: a module-level call, or a memoized promise that every route imports.
-  Never assemble inside a request — the registries are sealed after the first execution, and registering twice
-  throws.
+- **Assemble once per module instance**: a module-level call, or a memoized promise that every route imports. Never
+  assemble inside a request: the registries are sealed after the first execution, and registering twice throws.
 - **Under a dev server that re-evaluates modules**, keep the assembled handle on `globalThis` and reuse it.
-- **Postgres pools are per instance.** Size them for the platform:
-  `postgresStorage({ …, options: { max: 1 } })` behind a transaction pooler. Keep `prepare: false`, the
-  default.
-- **Run the DDL in a migration** and pass `ensureSchema: false`, so a cold start changes nothing. Apply it before the code goes out:
-  until then every request is refused ([operations](operations-guide.md#3-boot-and-schema-changes)).
+- **Postgres pools are per instance.** Size them for the platform: `postgresStorage({ …, options: { max: 1 } })` behind
+  a transaction pooler. Keep `prepare: false`, the default.
+- **Run the DDL in a migration** and pass `ensureSchema: false`, so a cold start changes nothing. Apply it before the
+  code goes out: until then every request is refused ([operations](operations-guide.md#3-boot-and-schema-changes)).
 - **Mind the CPU limit.** One password hash takes 150–200 ms and 32 MiB.
 - On **Cloudflare Workers** a connection belongs to the request that opened it: register
-  [`requestPostgresStorage`](https://unpkg.com/@sudoke/infra-postgres/README.md#a-connection-per-request) and open its scope in each handler.
+  [`requestPostgresStorage`](https://unpkg.com/@sudoke/infra-postgres/README.md#a-connection-per-request) and open its
+  scope in each handler.

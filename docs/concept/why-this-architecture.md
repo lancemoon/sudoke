@@ -1,122 +1,104 @@
-# 왜 이 아키텍처를 만드는가 — 프로젝트의 출발점
+# Why this architecture
 
-## 한 문장으로
+**English** · [한국어](why-this-architecture.ko.md)
 
-**"소프트웨어가 정해 놓은 방식으로 일하는 대신, 내가 원하는 방식으로 화면을 구성하고 프로세스를 실행하고 Agent에게 업무를 맡긴다. AI와 함께."**
+> Instead of working the way the software decided, I arrange my screens, run my processes and hand work to agents the way I want. Together with AI.
 
-재사용성, 계층 분리, 실행 통제, 유지보수성도 이 구조의 가치다. 그러나 그것들은 수단의 미덕이고 위 문장이 목적이다. 아키텍처를 설명할 때 이 문장이 앞에 와야 하는 이유다.
+That sentence is the goal. Reuse, separate layers, controlled execution and easy maintenance are how SUDOKE gets there.
 
-## 1. 바꾸려는 것은 소프트웨어의 사용 방식이다
+## 1. What changes is how software is used
 
-전형적인 소프트웨어(SaaS)에서 사용자는 제품이 정한 방식으로 일한다.
+In a typical product, people work the way the product decided: its screens, its data structures, its automation. Personalization stays
+within the settings the product prepared. When it cannot express how someone works, the person adapts to the product.
 
-- 개발사가 정한 화면과 메뉴를 사용하고
-- 개발사가 정한 데이터 구조를 사용하고
-- 개발사가 제공하는 자동화를 사용하고
-- 새 업무 방식이 필요하면 제공된 기능 안에서 타협하고
-- 부족하면 다른 제품을 추가하거나 별도 개발을 한다.
+SUDOKE turns this around. The person describes the work, AI builds the tool for it (a screen, an automation, an agent), and the business
+system that is already there carries it out.
 
-개인화 기능이 아무리 많아도 그 범위는 제품이 미리 마련한 설정과 확장 지점 안에서다. **사용자가 원하는 업무 방식을 제품이 표현하지 못하면, 결국 사용자가 제품에 맞춘다.**
-
-이 프로젝트가 지향하는 방향은 반대다. 사용자가 필요한 기능과 업무 방식을 정의하고, AI가 그것을 실제로 작동하는 도구(화면·자동화·에이전트)로 구성하며, 이미 존재하는 업무 시스템이 그대로 실행한다.
-
-| 구분 | 기존 방식 | 이 프로젝트의 방향 |
+| | Usual way | Here |
 |---|---|---|
-| UI | 개발사가 제공한 UI를 사용자가 설정 | 사용자가 원하는 UI를 AI와 함께 구성 |
-| 업무 프로세스 | 제품이 제공하는 워크플로 중심 | 사용자의 목적에 맞는 프로세스 구성 |
-| 자동화 | 정해진 트리거와 액션 | AI 에이전트가 상황을 판단해 실행 |
-| 개인화 | 기존 기능의 설정과 조합 | 인터페이스와 업무 흐름 자체를 구성 |
-| 기능 확장 | 제품의 확장 지점에 의존 | 공개된 업무 기능을 조합해 새 경험 구성 |
-| 소프트웨어와 사용자 | 사용자가 제품에 적응 | 제품이 사용자의 업무 방식에 적응 |
+| Screens | configure what the vendor made | build the one you want, with AI |
+| Processes | the workflows the product offers | the process your goal needs |
+| Automation | fixed triggers and actions | an agent judges the situation and acts |
+| Extension | the extension points of the product | combine the published capabilities |
+| Who adapts | the person | the software |
 
-모든 기존 제품이 왼쪽인 것은 아니다. 상당한 커스터마이징과 자동화를 갖춘 제품도 많다. 차이는 **개인화가 제품의 부가 기능인지, 소프트웨어를 사용하는 기본 방식인지**에 있다.
+Many products can be customized a lot. The difference is whether that is an extra, or the normal way of using the software.
 
-## 2. 누가 무엇을 정의하는가 — 전문가와 사용자의 역할 분리
+## 2. Who defines what
 
-이 구조는 기술적 관심사에 따라 계층을 나눈 것이 아니다. **업무 시스템의 전문성과 사용자의 자유를 분리하면서 동시에 확보하려는 설계**다. 모든 설명에 앞서 다음 원칙이 온다.
+> Experts of a business define its rules and answer for them. Everyone else uses those capabilities through the screens and agents they
+> want, without building the rules again.
 
-> **업무 시스템의 전문성과 규칙은 해당 도메인의 전문가가 정의하고 책임진다. 사용자는 그 규칙을 매번 재구현하지 않고, 정의된 업무 능력을 자신의 목적에 맞는 UI와 AI 에이전트로 자유롭게 구성해 활용한다.**
-
-| 구분 | 도메인 전문가 | 일반 사용자 |
+| | Domain expert | User |
 |---|---|---|
-| 핵심 역할 | 업무 시스템의 능력과 규칙을 정의한다 | 정의된 능력으로 자신의 업무 환경을 구성한다 |
-| 설계 대상 | 명령, 데이터 스키마, 상태 전이, 권한, 제약 조건 | UI, 업무 프로세스, 에이전트, 대시보드, 개인화 도구 |
-| 지켜야 할 것 | 업무의 정확성, 규칙의 일관성, 실행의 안전성 | 자신의 업무 방식에 맞는 유연성과 편의성 |
-| AI의 역할 | 전문가의 정의 작업을 대신 코딩한다 (아래) | 사용자의 의도를 UI와 실행 가능한 프로세스로 변환한다 |
-| 변경의 성격 | 업무 규칙과 실행 능력 자체를 변경한다 | 기존 능력을 새로운 방식으로 조합·활용한다 |
+| Role | defines what the business can do, and its rules | arranges their own working environment from it |
+| Designs | commands, data, state transitions, rights, constraints | screens, processes, agents, dashboards |
+| Answers for | correctness, consistency, safety | whether it suits their own work |
+| What AI does | turns the expert's request into code | turns the user's intent into tools |
 
-**일반 사용자가 도메인을 직접 설계할 필요는 없다.** 도메인을 구성하려면 해당 업무의 전문 지식과 책임이 필요하다 — 금융 도메인의 권한과 상태 전이, 의료 도메인의 업무 제약, 프로젝트 관리 도메인의 승인 규칙은 자연어 설명만으로 안전하게 정의되는 성질의 것이 아니다. 반면 사용자는 도메인의 모든 규칙을 이해하지 않아도 된다 — 자신의 업무 목적을 설명하고, 화면을 만들고, 기능을 연결하고, 에이전트에게 맡기면 된다.
+**Users do not design the domain.** The rights in finance or the approvals in a project need expertise and responsibility. Users only
+have to say what they want to get done.
 
-**도메인 전문가 또한 프로그래머일 필요는 없다 — 이것이 이 구조의 AI 시대적 부분이다.** 전문가가 IT 전문가이기를 요구하면, 업무 지식이 코드가 되는 통로는 다시 개발자에게 좁아진다. 이 구조는 그 통로를 AI에게 연다. 전문가는 업무 지식과 책임을 제공하고 — 목적·절차·규칙을 담은 **요청서** 한 장으로 — **AI가 그것을 커맨드 카탈로그·상태 전이표·검증 항목으로 번역해 코딩한다.** 이 패턴에서 새 기능은 [요청서 양식](../agents/dev/feature-request-guide.md)으로 정의되고 커맨드·전이표·검증으로 번역되며([도메인 개발 가이드](../../packages/kernel/docs/domain-development-guide.md)), **AI가 쓴 도메인도 게이트 9단계 심사·불변식·재생 검증 아래에서 움직이므로 번역의 잘못은 검증에서 드러난다.** 도메인의 작성 주체는 '전문가의 지식 + AI의 번역'이다.
+**Experts do not have to be programmers.** They write a [request form](../agents/dev/feature-request-guide.md) with the purpose, the steps
+and the rules. AI translates it into commands, transition tables and checks
+([domain guide](../../packages/kernel/docs/domain-development-guide.md)). What AI wrote runs under the same gate, invariants and replay
+checks as everything else, which is where a wrong translation shows.
 
-### 왜 도메인을 분리하는가 — 세 가지 이유
+Separating the domain pays three times:
 
-1. **전문성이 필요한 영역과 개인화가 필요한 영역은 다르다.** 업무 규칙은 정확하고 일관되어야 하지만, 그 규칙을 쓰는 방식은 사람마다 다르다. 같은 시스템에서 관리자는 전체 위험 대시보드를, 팀장은 담당자별 지연 업무를, 실무자는 오늘 처리할 일만 보고 싶어 할 수 있다 — 서로 다른 UI를 원한다고 해서 상태 전이·권한·업무 규칙까지 각자 다시 정의할 필요는 없다. **업무 규칙은 전문가가 책임지고, 업무 경험은 사용자가 구성한다.**
-2. **사용자에게 자유를 주면서도 업무 시스템의 신뢰성을 유지한다.** 사용자가 마음대로 UI와 에이전트를 만들 수 있어도, 실행은 도메인이 정의한 스키마·제약·전이·권한을 따르고 커널이 통제와 감사를 보장한다. 자유를 줄이는 대신 **바꿔도 되는 영역과 반드시 지켜야 하는 영역을 명확히 나누는 것**이다.
-3. **도메인을 다시 개발하지 않고도 새로운 업무 환경을 만들 수 있다.** 새 화면·프로세스가 필요할 때 정의된 도메인의 능력으로 UI·에이전트·워크플로를 구성한다 — 도메인은 그대로인데 사용자별 업무 환경은 계속 달라진다. 업무 전문성은 한 번 정의해 재사용하고, 그것을 활용하는 방식은 필요에 따라 무한히 다양해진다.
+1. **Rules stay the same while views differ.** A manager wants the risk overview, a team lead the late work, a clerk today's tasks. None of
+   them needs a different rule.
+2. **Freedom does not cost reliability.** It is clear what may change (screens, agents) and what may not (rules, rights, records).
+3. **A new working environment needs no new domain.** The expertise is defined once and used in any number of ways.
 
-## 3. 왜 지금인가 — AI가 '의도'와 '작동하는 도구' 사이의 거리를 줄였다
+## 3. Why now
 
-과거에 사용자가 원하는 업무 도구를 갖려면 요구사항 구체화 → UI 설계 → 업무 로직 구현 → 데이터 구조 정의 → API 연결 → 오류·권한 처리 → 테스트·배포의 과정을 개발자가 거쳐야 했다. 개발자가 아닌 사람이 자신의 업무 방식에 맞는 소프트웨어를 갖는 일은 비용이 높았다.
+Getting a tool that fits your work used to take requirements, design, code, integration, tests and deployment, all by developers.
+Consider this request:
 
-예를 들어 이런 요청을 생각해 보자.
+> Every morning, look at my projects and find the work that is likely to be late. Show it on a dashboard by importance and risk. When I
+> approve, register follow-up work for the person in charge.
 
-> 매일 아침 내가 진행 중인 프로젝트를 확인하고, 일정이 지연될 가능성이 높은 업무를 찾아줘. 중요도와 지연 위험을 함께 보여주는 대시보드를 만들고, 내가 승인하면 담당자에게 후속 업무를 등록해 줘.
+It combines queries, judgement, a screen, actions, approval, rights and a record. AI can now build that combination, and software becomes an
+environment that is arranged as needed.
 
-이것은 질문이 아니라, 데이터 조회 · 상태 분석 · 위험 판단 규칙 · 대시보드 · 실행 기능 · 승인과 권한 통제 · 결과 기록의 **조합**을 요구한다. 기존 제품의 고정된 화면 안에서만 해결하려면 제약이 생긴다. AI가 사용자의 의도를 작동하는 인터페이스와 프로세스로 변환할 수 있다면, 소프트웨어는 완성된 제품이라기보다 **필요에 따라 구성되는 환경**에 가까워진다.
+What matters is not that AI writes code. It is that the distance between what a person intends and a system that does it gets shorter.
+For that, AI has to find out by itself what the system can do. This is why the domain is published as a contract.
 
-중요한 것은 AI가 코드를 작성한다는 사실 자체가 아니다. **사용자의 의도와 실행 가능한 업무 시스템 사이의 거리를 줄인다는 점**이다. 그리고 그 거리를 줄이려면 AI가 "무엇을 할 수 있는지"를 스스로 발견할 수 있어야 한다 — 이것이 도메인을 계약으로 만드는 이유다(§4).
+## 4. Three levels in one structure
 
-## 4. 세 가지 수준 — '개인화'보다 큰 것
-
-지향하는 것은 UI를 개인화하는 시스템이 아니라, 사용자가 자신의 업무 도구를 직접 구성하고 거기에 AI의 판단을 결합하는 것이다. 세 수준으로 나눠 보면:
-
-| 수준 | 사용자가 할 수 있는 일 | 예시 |
+| Level | What a person can do | Example |
 |---|---|---|
-| 1. UI 개인화 | 정보를 원하는 방식으로 본다 | 나만의 대시보드 |
-| 2. 프로세스 구성 | 여러 기능을 조합해 업무를 수행한다 | 데이터 수집 → 분석 → 보고서 작성 |
-| 3. 지능형 프로세스 | AI가 상황을 해석하고 조건에 따라 판단·실행한다 | 위험 감지 → 대응안 제안 → 승인받아 조치 |
+| 1. Screens | see information their way | a dashboard of one's own |
+| 2. Processes | combine capabilities to do work | collect → analyze → report |
+| 3. Intelligent processes | let AI read the situation, judge and act | notice a risk → suggest a response → act once approved |
 
-기존 제품도 이 세 가지 중 일부는 지원한다. 어느 하나가 새로운 기능이라는 뜻이 아니다. 이 프로젝트의 차별점은 **세 수준을 하나의 일관된 구조에서 연결하는 것**이다 — 원하는 UI를 구성하고, 그 UI에서 필요한 업무를 수행하며, AI 에이전트가 그 과정에 지능을 더하고, 새 요구가 생기면 개발사를 기다리는 대신 AI의 도움으로 환경을 스스로 바꾼다.
+Products support some of these. SUDOKE connects all three in one structure, so that a new need is met by changing one's own environment and
+not by waiting for a vendor.
 
-소프트웨어가 사용자가 소비하는 완성품에서, 사용자가 계속 구성하고 발전시키는 도구로 바뀌는 것이다.
+## 5. The three layers serve this goal
 
-## 5. 3층 구조는 이 비전의 수단이다
-
-각 층은 서로 다른 질문에 답하고, 주체와 보장하는 가치도 다르다:
-
-| 계층 | 핵심 질문 | 설계의 주체 | 보장하는 가치 |
+| Layer | Its question | Designed by | Guarantees |
 |---|---|---|---|
-| **커널** | 어떻게 실행을 통제하고 신뢰를 확보할 것인가 | 플랫폼 설계자 | 공통 실행 기반과 안전성 |
-| **도메인** | 이 업무에서 무엇이 가능하고, 어떤 규칙을 지켜야 하는가 | 해당 업무의 전문가 (+ AI가 요청서를 커맨드로 번역) | 업무 전문성·정확성·일관성 |
-| **서피스** | 사용자는 이 능력을 어떻게 활용하고 싶은가 | 사용자·AI 에이전트 | 개인화·유연성·업무 방식의 자유 |
+| **Kernel** | How is execution controlled, and why can it be trusted? | platform designers | safety, for every app alike |
+| **Domain** | What is possible in this business, and under which rules? | its experts, with AI as translator | correctness and consistency |
+| **Surface** | How do I want to use it? | users and AI agents | freedom |
 
-AI는 세 층 모두에 관여하지만 역할이 다르다 — **커널**은 AI가 임의로 우회할 수 없는 통제 기반이고, **도메인**은 AI가 전문가의 요청을 번역해 쓰고(정의) 다른 AI가 발견해 조합하는(활용) 계약이며, **서피스**는 사용자가 AI와 함께 자신의 환경을 구성하는 공간이다.
+Surfaces can be free because the control is already in the kernel. The control does not weigh on anyone because surfaces need not know
+about it.
 
-비전 관점에서 한 문장만 달아두면 — 커널의 역할은 **자유와 통제를 동시에 확보**하는 것이다. 서피스가 자유로울 수 있는 이유는 통제가 커널에 이미 있기 때문이고, 통제가 무겁지 않은 이유는 서피스가 그것을 몰라도 되기 때문이다.
+The three layers are one way to reach the goal, not the goal. If a better structure is found, they may change; the goal stays.
 
-각 층의 부품과 규칙은 [컨셉 정의서](agent-first-app-concept.md#3-층마다-맡은-일)에, 커널이 지금 하지 않는 일과 남은 검증은 [로드맵](roadmap.md)에 있다.
+The parts and rules of each layer are in the [concept](agent-first-app-concept.md#3-what-each-layer-does). What the kernel does not do is in
+[scope and roadmap](roadmap.md).
 
-### 비전과 아키텍처는 다르다
+## 6. Where this may lead
 
-3층 구조는 이 목표를 구현하는 **하나의 방법**이지 목표 자체가 아니다. 더 좋은 구조가 발견되면 3층은 수정할 수 있다. "사용자가 자신의 업무 환경을 구성하는 주체가 될 수 있게 한다"는 비전은 구조가 바뀌어도 유지된다 — 그래서 이 문서가 컨셉 정의서보다 앞선다.
+This is a hypothesis, not a forecast.
 
-## 6. 예상하는 미래 — 단정이 아니라 가설로
+- **Now**: vendors define the features, people choose and configure.
+- **In between**: AI operates existing products for people, still bound to what each product offers.
+- **Then**: people describe a goal. AI arranges screens and processes across systems, and agents judge and act.
 
-- **현재 (제품 중심)**: 개발사가 기능과 사용 방식을 정의하고, 사용자는 선택하고 설정한다.
-- **과도기 (AI가 제품 사용을 돕는다)**: AI가 기존 UI를 조작하거나 자연어로 기능을 호출한다. 그러나 업무 기능과 제약은 여전히 개별 제품에 종속된다.
-- **지향 (사용자 중심의 구성 가능한 소프트웨어)**: 사용자가 목적을 설명하면 AI가 인터페이스와 프로세스를 구성하고, 여러 시스템의 기능을 조합하며, 에이전트가 판단과 실행을 맡는다. 사용자는 자신의 업무 환경을 계속 발전시킨다.
-
-이 방향이 모든 SaaS를 대체할 것이라고 단정하지 않는다. 모든 사용자가 직접 앱을 만들고 싶어 하는 것도 아니고, 완성된 제품을 선호하는 사람도 많다. 완성품과 구성 가능한 소프트웨어는 공존하며, 다만 직접 구성하고 싶은 사람이 원하는 만큼 구성할 수 있는 길이 넓어질 뿐이다.
-
-## 7. 이 프로젝트의 본질
-
-한 줄로 정의하면:
-
-> **AI 시대에 사용자가 자신의 업무 방식에 맞는 인터페이스와 프로세스를 직접 구성하고, AI 에이전트의 지능을 결합해 자신만의 소프트웨어 환경을 만들 수 있게 하는 범용 실행 기반.**
-
-- **사용자 주도성** — 사용자가 자신의 업무 환경을 구성한다.
-- **AI 기반 구성** — AI가 요구사항을 실제 인터페이스와 프로세스로 변환한다.
-- **공통 실행 기반** — 서로 다른 UI와 에이전트가 일관된 업무 규칙과 통제 아래 작동한다.
-
-다시 말해 이 구조는 'AI가 앱을 만들기 쉬운 환경'에서 멈추지 않는다 — **전문가의 업무 지식이 AI의 번역으로 도메인이 되고(정의), 사용자가 그 위를 자기만의 환경으로 구성하는(활용), 전문가와 사용자가 각자의 전문성을 유지한 채 만나는 신뢰의 구조**다.
+Not everyone wants to build their own tools, and finished products will not go away. The two will exist side by side, with more room for
+those who want to shape their own.

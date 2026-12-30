@@ -1,8 +1,11 @@
 # @sudoke/kernel
 
-The execution core of a SUDOKE app. Every write — from a person's screen, a script or an AI agent — is one
-named command that passes the same nine-stage gate, is recorded in an append-only ledger, and answers with a
-result the caller can act on, refusals included.
+The execution core of SUDOKE (Surface · Domain · Kernel), a structure for business apps that people and AI agents use
+side by side.
+
+Every write is one named command, whether it comes from a screen, a script or an agent. It passes the same nine-stage
+gate, is recorded in an append-only ledger, and answers with a result the caller can act on. A refusal is such a result
+too.
 
 | Layer | Owns | Where it lives |
 |---|---|---|
@@ -20,10 +23,12 @@ The kernel knows no business terms, imports no storage engine and checks no pass
 npm install @sudoke/kernel @sudoke/infra-sqlite @sudoke/identity zod
 ```
 
-- Plain ESM JavaScript with type declarations. No loader or `transpilePackages` entry is needed.
-- Contracts are **zod 4** schemas (`zod ^4`). A zod 3 schema is refused when it is registered.
-- The packages of one release belong together: raise the kernel, the physical layer, `@sudoke/identity` and `@sudoke/mcp` in one step. npm refuses a new installation that mixes releases; in an app that is installed already it may only warn, and the app stops when it starts.
+- The package is plain ESM JavaScript with type declarations. It needs no loader and no `transpilePackages` entry.
+- Contracts are **zod 4** schemas (`^4.6.7`). A zod 3 schema is refused when it is registered.
 - `@sudoke/infra-sqlite` needs Node 22.13 or newer (`node:sqlite`).
+- Raise the kernel, the physical layer, `@sudoke/identity` and `@sudoke/mcp` in one step: the packages of one release
+  belong together. npm refuses a new installation that mixes releases. In an app that is installed already it may only
+  warn, and the app stops when it starts.
 
 ## Quick start
 
@@ -97,8 +102,8 @@ console.log(await executeCommand('item.create', { name: 'Stapler', contract }, c
 //   code: 'item.name_taken', recovery: { action: 'fix_input' } }
 ```
 
-`execute` returns events and never writes. The kernel applies your projection rule, checks the result against
-`output`, and records the audit in the same transaction.
+`execute` returns events and never writes. The kernel applies your projection rule, checks the result against `output`,
+and records the audit in the same transaction.
 
 ## The nine stages
 
@@ -113,18 +118,20 @@ console.log(await executeCommand('item.create', { name: 'Stapler', contract }, c
 | 6 | `invariant` | Does it keep the rules that must never break? |
 | 7 | `transition` | Is this a legal next step from the current status? |
 | 8 | `execute` | Write the events, apply the projections, check the result — all or nothing |
-| 9 | — | Audit: every attempt of an identified caller leaves one record — a success in the ledger, anything else beside it |
+| 9 | — | Audit: every attempt of an identified caller leaves one record. A success is recorded in the ledger, anything else beside it |
 
-Stages 2 and 3 are asked twice: when the request arrives, and again inside the write transaction. Rights that
-were withdrawn in between refuse the write.
+Stages 2 and 3 are asked twice: when the request arrives, and again inside the write transaction. Rights that were
+withdrawn in between refuse the write.
 
-A refusal is a result, never an exception: `code` is stable for machines, `reason` is a sentence for people,
-and `recovery.action` says what to do next (`refresh` · `fix_input` · `reauthenticate` · `retry` · `stop`).
+A refusal is a result, never an exception:
+
+- `code` is stable, for machines.
+- `reason` is a sentence, for people.
+- `recovery.action` says what to do next: `refresh` · `fix_input` · `reauthenticate` · `retry` · `stop`.
 
 ## Documentation
 
-Everything ships inside the package (`node_modules/@sudoke/kernel/docs/`), so an agent needs nothing but the
-installed files.
+All pages ship inside the package (`node_modules/@sudoke/kernel/docs/`), so an agent needs only the installed files.
 
 | You want to | Read |
 |---|---|
@@ -139,32 +146,35 @@ installed files.
 | support another database | [Storage port](https://unpkg.com/@sudoke/kernel/docs/storage-port.md) |
 
 [`@sudoke/dev-checks`](https://www.npmjs.com/package/@sudoke/dev-checks) checks the assembled app, its ledger and its
-database, and renders everything it registered as one HTML page.
+database, and shows everything the app registered on one HTML page.
 
 ## What the kernel guarantees
 
-- A write is applied whole or not at all: events, read tables, the stored result and the audit record.
-- The ledger is append-only: no entry is deleted or reordered. Personal content can be erased from an entry, by a command that is
-  recorded itself. Undo is a new, linked write, and the read tables can be rebuilt from the ledger
-  alone.
-- A resend with the same `requestKey` answers the stored result and runs nothing.
-- Rights are judged at the moment of execution, for resends and undo too.
-- An event or a result that breaks its declared contract never commits.
-- The catalog cannot contradict the code: an inconsistent assembly does not boot.
+- **All or nothing.** A write is applied whole or not at all: events, read tables, the stored result and the audit
+  record.
+- **An append-only ledger.** No entry is deleted or reordered. Undo is a new, linked write. The read tables can be
+  rebuilt from the ledger alone. Personal content can be erased from an entry, by a command that is recorded itself.
+- **Safe resends.** A resend with the same `requestKey` answers the stored result and runs nothing.
+- **Rights at the moment of execution**, for resends and undo too.
+- **Contracts that hold.** An event or a result that breaks its declared contract never commits.
+- **A catalog that matches the code.** An inconsistent assembly does not boot.
 
-Not guaranteed: telling other processes that a catalog changed (compare revisions on reconnect), noticing a
-change of meaning that leaves the shape intact (declare it with `behaviorRevision`), and any judgment about
-business data. Inside hooks `db` only reads. Outside a kernel call, in a script say, writing to `events`,
-`idempotency` or `attempts` through `db` bypasses all of the above; the kernel does not prevent it, and `check:domain` reports
-it.
+Not guaranteed:
+
+- Other processes are not told that a catalog changed. Compare revisions on reconnect.
+- A change of meaning that leaves the shape intact goes unnoticed. Declare it with `behaviorRevision`.
+- The kernel judges no business data.
+- Inside hooks `db` only reads. Outside a kernel call, in a script for example, writing to `events`, `idempotency` or
+  `attempts` through `db` bypasses all of the above. The kernel does not prevent it; `check:domain` reports it.
 
 ## Versions
 
 While the version is 0.x, a minor bump may break and a patch never does. `^0.15.0` stays on 0.15.
 
-Nothing tells an app that a new version is out. Ask with `npm outdated`, column `Latest`.
-[Upgrading](https://unpkg.com/@sudoke/kernel/docs/upgrading.md) lists what each version asks of an app. Read it at that address:
-the copy in `node_modules` ends at the version that is installed. What each version changed is in [Changes by version](https://unpkg.com/@sudoke/kernel/docs/kernel-upgrade-guide.md).
+Nothing tells an app that a new version is out. Ask with `npm outdated`, column `Latest`. Then read
+[Upgrading](https://unpkg.com/@sudoke/kernel/docs/upgrading.md) at that address, for what each version asks of an app:
+the copy in `node_modules` ends at the installed version. What each version changed is in
+[Changes by version](https://unpkg.com/@sudoke/kernel/docs/kernel-upgrade-guide.md).
 
 ## Working on the kernel itself
 
@@ -175,9 +185,8 @@ npm run build       # dist/ — what the package publishes
 npm run validate:releases <previous.json|null> <current.json>   # release-manifest check (repository only)
 ```
 
-Inside the repository the packages read each other's sources through the private export condition
-`@sudoke/source`; consumers always get `dist/`. Everything the packages publish is English: sources, refusal
-sentences, documentation.
+Inside the repository the packages read each other's sources through the private export condition `@sudoke/source`.
+Consumers always get `dist/`. Everything the packages publish is English: sources, refusal sentences, documentation.
 
 ## License
 

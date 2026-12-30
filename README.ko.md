@@ -45,18 +45,18 @@ npm install @sudoke/kernel @sudoke/infra-sqlite @sudoke/identity zod
 
 **상태:** 0.x입니다. minor는 깨질 수 있고 patch는 깨지지 않습니다.
 
-## 더 읽기
+## 문서
 
-패키지와 함께 npm에 실리는 문서는 영어, `docs/`는 한국어입니다.
+패키지에 실리는 문서(앱을 만든다, 운영한다, 저장소 포트)는 영어입니다.
 
 | 하려는 일 | 문서 |
 |---|---|
-| 생각을 이해한다 | [왜 이 아키텍처를 만드는가](docs/concept/why-this-architecture.md) · [컨셉 정의서](docs/concept/agent-first-app-concept.md) |
-| 기능이나 화면을 요청한다 (기획자) | [기능 요청서](docs/agents/dev/feature-request-guide.md) · [화면 구성서](docs/agents/dev/ui-request-guide.md) |
+| 생각을 이해한다 | [왜 이 아키텍처를 만드는가](docs/concept/why-this-architecture.ko.md) · [컨셉 정의서](docs/concept/agent-first-app-concept.ko.md) |
+| 기능이나 화면을 요청한다 (기획자) | [기능 요청서](docs/agents/dev/feature-request-guide.ko.md) · [화면 구성서](docs/agents/dev/ui-request-guide.ko.md) |
 | 앱을 만든다 | [도메인](packages/kernel/docs/domain-development-guide.md) · [REST와 인증](packages/kernel/docs/integration-guide.md) · [화면](packages/kernel/docs/surface-development-guide.md) · [되돌리기](packages/kernel/docs/undo-scope-guide.md) · [참조](packages/kernel/docs/reference.md) |
 | 앱을 운영한다 | [운영](packages/kernel/docs/operations-guide.md) · [업그레이드](packages/kernel/docs/upgrading.md) |
-| 만들어진 앱에 AI를 붙여 쓴다 | [외부 에이전트 가이드](docs/agents/external/surface-agent-guide.md) |
-| 커널을 고친다 | [CONTRIBUTING](CONTRIBUTING.md) · [커널 원칙](docs/concept/kernel-principles.md) · [저장소 포트](packages/kernel/docs/storage-port.md) · [범위와 로드맵](docs/concept/roadmap.md) |
+| AI로 앱을 쓴다 | [AI로 앱을 쓰는 법](docs/agents/external/surface-agent-guide.ko.md) |
+| 커널을 고친다 | [CONTRIBUTING](CONTRIBUTING.md) · [커널 원칙](docs/concept/kernel-principles.ko.md) · [저장소 포트](packages/kernel/docs/storage-port.md) · [범위와 로드맵](docs/concept/roadmap.ko.md) |
 
 ## 라이선스
 

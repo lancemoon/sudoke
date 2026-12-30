@@ -1,98 +1,86 @@
-# 외부 에이전트 가이드 — 프롬프트로 시키기 · MCP로 연결하기
+# Working with an app through AI
 
-SUDOKE 구조로 만든 시스템이라면 **어느 앱이든 이 문서 하나로 통합니다**. 앱마다 다른 부분(설치 방법, 어떤 일이 가능한지)은 각 앱의 문서와, 시스템이 스스로 항상 게시하는 사용 설명서(카탈로그)가 담당합니다.
+**English** · [한국어](surface-agent-guide.ko.md)
 
-시작하는 방법은 두 가지입니다 — 컴퓨터를 잘 몰라도 **1부**만 따라 하면 됩니다.
+This page works for **any app built on SUDOKE**. What a particular app can do is in its catalog, a manual the app itself publishes and keeps up to date.
 
-- **1부. 프롬프트로 시키기** — 어떤 AI 도구든. 받은 주소와 계정, 프롬프트 한 장을 붙여넣으면 시작합니다.
-- **2부. MCP로 연결하기** — MCP를 지원하는 도구라면 프롬프트 없이 연결해서 바로 씁니다.
+| | For | What you do |
+|---|---|---|
+| [Part 1. With a prompt](#part-1-with-a-prompt) | any AI tool that can call web addresses | paste one message |
+| [Part 2. With MCP](#part-2-with-mcp) | tools that support MCP | enter an address and a token once |
 
----
+## Part 1. With a prompt
 
-## 1부. 프롬프트로 시키기 — AI에게 일을 맡기는 법
+You need the **address of the app** (such as `http://our-server:3000`) and **your user name**.
 
-### 시작 전에, 받을 것 2가지
-
-1. **앱 주소** (예: `http://우리팀서버:3000`)
-2. **내 아이디** — 비밀번호는 프롬프트에 적지 않습니다. AI가 로그인할 때 물어보면 그때 알려주면 됩니다
-
-### 기본 사용법 — 딱 2단계
-
-**1단계. AI에게 첫 메시지 보내기**
-
-아래 문구를 복사해서 `◯◯` 부분을 받은 정보로 채운 뒤, AI 대화창에 첫 메시지로 붙여넣으세요. **한 번만 하면 됩니다** — 이 문구를 읽은 AI가 시스템 사용법을 스스로 익힙니다. 비밀번호는 AI가 로그인할 때 물어보니, 그때 알려주면 됩니다.
+**Step 1. Send the first message.** Copy this, fill in the `<…>` parts and paste it. Once is enough: the AI then teaches itself how the system works.
 
 ```text
-너는 내 시스템에서 ◯◯(맡긴 일)을 대신할 에이전트다.
-- 서버: ◯◯(앱 주소)
-- 계정: ◯◯(아이디) — 비밀번호는 필요할 때 나에게 물어본다
+You are an agent who does <the task> for me in my system.
+- Server: <address of the app>
+- Account: <user name>. Ask me for the password when you need it.
 
-절차:
-1. 로그인한다 (POST /api/auth/login) — 응답의 토큰을 이후 모든 요청에 붙인다.
-2. 사용 설명서(GET /api/catalog)를 처음부터 끝까지 읽는다. 지금 로그인한 계정이 할 수 있는 일은
-   전부 거기에 있다 — 명령·조회·상태 규칙·운영 안내까지. 설명서는 계정 권한별로 나오므로
-   설명서에 없는 일은 맡긴 계정으로는 할 수 없고, 설명서 밖의 능력은 없다.
-3. 맡긴 일을 수행한다.
+Steps:
+1. Log in (POST /api/auth/login). Send the token from the answer with every later request.
+2. Read the manual (GET /api/catalog) from beginning to end. Everything this account can do is in it:
+   commands, queries, state rules, operating notes. What is not in it cannot be done with this account.
+3. Do the task.
 
-규칙:
-- 거절 응답은 실패가 아니라 안내다. reason(왜)과 recovery(다음 행동)을 읽고 스스로 판단한다.
-- 쓰기에는 설명서에서 읽은 contract와, 요청마다 새로 만든 requestKey를 붙인다. 응답을 못 받았으면 같은 requestKey로 다시 보낸다.
-- 쓰기는 dryRun:true로 먼저 확인하고, 내 판단이 필요한 일은 실행 전에 물어본다.
+Rules:
+- A refusal is guidance, not a failure. Read reason (why) and recovery (what next), and decide yourself.
+- With every write send the contract from the manual and a new requestKey. If no answer arrives, send it
+  again with the same requestKey.
+- Try every write with dryRun:true first, and ask me before doing anything that needs my judgment.
 ```
 
-**2단계. 하고 싶은 일을 말하거나 파일을 붙이세요**
+**Step 2. Say what you want, or attach a file.** What the AI registers appears in the app right away.
 
-말로 해도 되고 파일을 첨부해도 됩니다. 아래 예시를 그대로 써도 좋습니다. AI가 등록한 내용은 앱 화면에서 바로 보입니다 — 받은 주소로 들어가 로그인하면 확인할 수 있습니다.
-
-> 쓰는 도구가 **MCP**를 지원한다면 프롬프트 대신 아래 2부의 [MCP로 연결하기](#2부-mcp로-연결하기)가 더 간단합니다.
-
-### 이렇게 말해 보세요 (복사해서 쓰기)
-
-| 하고 싶은 것 | 이렇게 말하세요 |
+| To | Say |
 |---|---|
-| 엑셀 정리 | (엑셀 첨부) "첨부한 엑셀의 내용을 시스템에 등록해줘. 확실하지 않은 건 먼저 물어봐 줘." |
-| 메일·대화 정리 | "아래 내용을 시스템에 기록해줘." + 본문 붙여넣기 |
-| 요약 | "지난달 기록들을 항목별로 요약해 줘." |
-| 팀 도구 | "우리 팀용으로 현황을 한눈에 보는 화면 하나 만들어 줘." |
+| enter a spreadsheet | (attach it) "Register what is in this spreadsheet. Ask me first where you are not sure." |
+| file a mail or a chat | "Record this in the system:" and paste the text |
+| get a summary | "Summarize last month's records by topic." |
+| get a tool for the team | "Build a screen that shows our team the current status at a glance." |
 
-### AI가 되묻는다면
+**If the AI asks back**, answer in plain words. "I don't know" is fine too.
 
-어느 항목에 넣을지 애매할 때, AI가 등록 전에 먼저 물어봅니다. 우리 말로 답하면 AI가 나머지를 알아서 합니다. **잘 모르겠으면 모른다고 답해도 됩니다.** 권한 밖의 일은 시스템이 막고, 되돌리기 어려운 일은 실행하기 전에 한 번 더 묻습니다.
+**If something went wrong**, find the record in the app's **history** and choose **undo**. If it cannot be undone, the app says why and what to do
+instead. The AI cannot go beyond your rights, and everything it does is recorded: who asked, and which agent acted.
 
-### 실수했을 때
+**Do not write a password into the prompt.** Prompts are stored and shared. In a group chat, use a temporary account or a **delegation token**: a key for certain tasks and
+a certain time, issued in the app.
 
-앱의 **이력** 화면에서 해당 기록을 찾아 **되돌리기**하면 됩니다. 되돌릴 수 없는 일이면 이유와 대신 할 일이 나옵니다.
+## Part 2. With MCP
 
-걱정하지 않아도 되는 이유:
+Tools such as Claude Desktop, Claude Code and Codex connect directly. The tool receives commands, queries, rules and your rights by itself, so no first message is needed. It
+also loads details only when it needs them, which leaves more room in the conversation.
 
-- AI가 아무리 헛짓을 해도 **권한 밖의 일은 거절됩니다**.
-- AI가 한 일은 **모두 기록에 남습니다**. 누가 시켰고 어떤 AI가 했는지까지 보입니다.
+- **Address**: `http://<address of the app>/mcp`
+- **Authentication**: the header `Authorization: Bearer <token>`
+- **Token**: use a **delegation token** from the app. A login token expires soon (12 hours by default). A delegation lasts as long as you decide and ends at once when you revoke it. **Queries,
+  too, work only if the delegation lists them**, so choose what the agent has to see as well.
 
-### 열쇠에 대해 한 가지
-
-**비밀번호는 프롬프트에 적지 않습니다** — 프롬프트는 저장되고 공유되기 쉬워서, AI가 물어볼 때 알려주는 것으로 충분합니다. 누구나 보는 단체 대화방이라면 임시 계정을 부탁하거나, **위임 토큰**(앱의 위임 발급 화면에서 만드는, 이 일만·이 기간만 되는 열쇠)을 발급해서 주세요.
-
----
-
-## 2부. MCP로 연결하기
-
-MCP를 지원하는 도구(Claude Desktop, Claude Code, Codex 등)는 프롬프트나 REST 호출 없이 시스템을 직접 연결해 쓸 수 있습니다. 연결하면 이 시스템의 명령·조회·사용 규칙·내 권한이 도구에 자동으로 전달됩니다 — 첫 프롬프트 없이 바로 일을 시키면 됩니다. 1부의 프롬프트 방식은 사용 설명서 전체를 한꺼번에 읽지만, MCP는 도구 목록만 상시 두고 상세한 설명은 필요할 때 가져오므로 AI가 대화에 실어 둘 내용이 훨씬 적습니다.
-
-- **주소**: `http://앱주소/mcp`
-- **인증**: `Authorization: Bearer ◯◯(토큰)` 헤더 — 도구의 MCP 서버 설정에 넣습니다. 토큰을 설정에 넣어 두면 대화창에 열쇠를 적을 필요가 없습니다.
-- **토큰**: 로그인 토큰은 곧 만료되므로(기본 12시간), 앱의 위임 발급 화면에서 만드는 **위임 토큰**(이 일만, 이 기간만 되는 열쇠)이 편합니다 — 발급할 때 정한 기간 동안 계속 유효하고, 회수하면 즉시 무효가 됩니다. **조회도 위임에 적은 것만 됩니다.** 볼 수 있어야 할 것을 발급할 때 함께 고르세요.
-
-대부분의 도구는 "MCP 서버 추가" 설정에 주소와 헤더를 이렇게 넣습니다 (도구마다 조금씩 다르니 그 도구의 설명을 따르세요):
+Most tools take the settings in this form; see the manual of yours:
 
 ```json
 {
   "mcpServers": {
     "sudoke": {
-      "url": "http://우리팀서버:3000/mcp",
-      "headers": { "Authorization": "Bearer ◯◯(토큰)" }
+      "url": "http://our-server:3000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
     }
   }
 }
 ```
 
-연결되면 명령(`cmd_*`)·조회(`query_*`)·전체 안내(`catalog`)가 도구의 기능 목록에 나타나고, 거절 응답의 안내(reason·recovery)도 도구가 스스로 읽어 다음 행동을 정합니다. 보조 도구도 몇 개 함께 보입니다 — `command_contract`(명령 하나의 정확한 입력 형식)·`batch`(여러 명령을 한 번에, 하나라도 막히면 전부 취소)·`catalog_status`(안내서 판본 확인)·`catalog_changes`(무엇이 바뀌었는지)·`undo_status`·`undo_preview`·`undo_execute`(되돌리기 — 미리보기로 확인받고 실행). 어떤 도구를 열지는 앱이 정하므로 일부는 보이지 않을 수 있습니다. **기능 목록은 연결한 토큰의 권한별로 나옵니다** — 위임 토큰으로 연결하면 위임받은 일의 도구만 보이고, 권한이 바뀌거나 위임이 회수되면 다음 목록 요청에 바로 반영됩니다.
+The tool then lists what **this token** may do. A change of rights shows the next time it asks for the list.
+
+| Tools | For |
+|---|---|
+| `cmd_*`, `query_*` | the commands and queries of the app |
+| `catalog`, `command_contract` | the whole manual; the exact input of one command |
+| `catalog_status`, `catalog_changes` | whether the manual changed, and how |
+| `batch` | several commands at once; if one is refused, none happens |
+| `undo_status`, `undo_preview`, `undo_execute` | undo: look first, then confirm |
+
+An app decides which of these it offers, so some may be missing.

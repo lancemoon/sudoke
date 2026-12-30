@@ -1,9 +1,8 @@
 # Surface development guide
 
-Rules for the screens of an app: management pages, lists, dialogs. They know nothing about the business, so
-every new app starts from the same bar. How a surface talks to the kernel — REST, MCP, sign-in, sending
-contracts — is in the [integration guide](integration-guide.md); the MCP server itself is
-[`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md).
+Rules for the screens of an app: management pages, lists, dialogs. They know nothing about the business, so every new
+app starts from the same bar. How a surface talks to the kernel (REST, MCP, sign-in, sending contracts) is in the
+[integration guide](integration-guide.md); the MCP server is [`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md).
 
 - [0. Contract](#0-contract)
 - [Controls and styles](#controls-and-styles)
@@ -17,14 +16,12 @@ contracts — is in the [integration guide](integration-guide.md); the MCP serve
 
 Four rules without exceptions:
 
-1. **Controls come from `@/components/ui/*`.** No raw `<button>`, `<select>` or `<table>`, no modal built from
-   `<div>`s.
-2. **A missing component is added, not built**: `npx shadcn@latest add <name>`. A custom widget that is not a
-   control, such as a matrix cell, may be built by hand with semantic tokens. Where a raw element is really
-   needed, mark the line: `/* check:ui-allow: reason */`.
+1. **Controls come from `@/components/ui/*`.** No raw `<button>`, `<select>` or `<table>`, no modal built from `<div>`s.
+2. **A missing component is added, not built**: `npx shadcn@latest add <name>`. A custom widget that is not a control,
+   such as a matrix cell, may be built by hand with semantic tokens. Where a raw element is really needed, mark the
+   line: `/* check:ui-allow: reason */`.
 3. **Sizes, spacing and looks follow the official shadcn documentation.** This guide sets no numbers.
-4. **A screen the planner described starts from its one-page spec.** Screens without a spec are yours to
-   design.
+4. **A screen the planner described starts from its one-page spec.** Screens without a spec are yours to design.
 
 `npm run check:ui` checks the mechanical part ([setup](domain-development-guide.md#11-checking-your-work)).
 
@@ -46,12 +43,12 @@ Four rules without exceptions:
 ## Rules
 
 ### R1. Creating happens in a dialog
-A form that is always visible competes with the list. Put `[+ Add]` in the toolbar and open a dialog. Fields
-follow the order of the table's columns, and the first one has the focus.
+Put `[+ Add]` in the toolbar and open a dialog. A form that is always visible competes with the list. Fields follow the
+order of the table's columns, and the first one has the focus.
 
 ### R2. Editing a row happens in a dialog
-Inputs inside table cells change row heights and break down with a second field. Only one-click changes — a
-toggle, a choice — act at once.
+Inputs inside table cells change row heights and break down with a second field. Only one-click changes, such as a
+toggle or a choice, act at once.
 
 ### R3. At most two actions per row
 The rest goes into the `⋯` menu at the end of the row. Deleting sits in the menu, in the destructive style.
@@ -60,79 +57,76 @@ The rest goes into the `⋯` menu at the end of the row. Deleting sits in the me
 Restoring or splitting a merge belongs on the history page or in an accordion, not in permanent view.
 
 ### R5. Dialogs are accessible
-Esc closes, a close button is visible, the focus stays inside and returns to the trigger, and no dialog opens
-another. The shadcn `Dialog` does all of this as long as you do not build your own.
+Esc closes, a close button is visible, the focus stays inside and returns to the trigger, and no dialog opens another.
+The shadcn `Dialog` does all of this; do not build your own.
 
 ### R6. Destructive work asks first
-The gate's warning is this rule: it refuses once (`canForce`), the dialog says what disappears, what stays and
-how to get it back, and the confirmed request carries `force: true`.
+The gate refuses once with a warning (`canForce`). The dialog says what disappears, what stays and how to get it back.
+The confirmed request carries `force: true`.
 
 ### R7. Tables are the standard ones
-Sizes and fonts as shipped. A page that still has a raw `<table>` moves to `ui/Table` when you touch it;
-`check:ui` counts the rest as debt.
+Sizes and fonts as shipped. A page that still has a raw `<table>` moves to `ui/Table` when you touch it; `check:ui`
+counts the rest as debt.
 
 ### R8. Say it without a column
-What the indentation already shows needs no "level" column. An inactive name is muted, with a tooltip, instead
-of having a status column. Long raw data becomes one sentence, with the original in the tooltip.
+What the indentation already shows needs no "level" column. An inactive name is muted, with a tooltip, instead of having
+a status column. Long raw data becomes one sentence, with the original in the tooltip.
 
 ### R9. Inactive things are behind a switch
-A `[Hide inactive]` toggle in the toolbar. Hiding a parent hides everything below it.
+Put a `[Hide inactive]` toggle in the toolbar. Hiding a parent hides everything below it.
 
 ### R10. Every page has the same skeleton
-Title row → toolbar → table → pagination. The title row holds the title and one sentence. In the toolbar the
-filters are on the left and the main action is on the right. Hints are muted text under the toolbar. Dates
-include the year.
+Title row → toolbar → table → pagination. The title row holds the title and one sentence. In the toolbar the filters are
+on the left and the main action is on the right. Hints are muted text under the toolbar. Dates include the year.
 
 ### R11. Spacing comes from the structure
-Use component defaults and the Tailwind rhythm. Change spacing on the wrapper, not with margins on single
-elements.
+Use component defaults and the Tailwind rhythm. Change spacing on the wrapper, not with margins on single elements.
 
 ### R12. Sizes and fonts come from the scale
-Control sizes are the `size` variants, without `h-*`. Controls on one line share one variant, or the line is
-crooked. Fonts are the standard tokens: `twMerge` takes a custom `text-*` token for a color and drops it.
+Control sizes are the `size` variants, without `h-*`. Controls on one line share one variant, or the line is crooked.
+Fonts are the standard tokens: `twMerge` takes a custom `text-*` token for a color and drops it.
 
 ### R13. Colors are semantic tokens
 Never the palette, never a hex value.
 
 ### R14. Repeated values are quiet
-When 24 of 25 rows say "domestic", that is muted text. Badges are for the few things that must stand out: the
-one overseas client, not a column of badges.
+When 24 of 25 rows say "domestic", that is muted text. Badges are for the few things that must stand out: the one
+overseas client.
 
 ### R15. The component base is shadcn/ui
-Looks, variants and accessibility follow the official site. The theme is the token set from its create page. A
-size the variants lack becomes a new `size` variant, not a `className`.
+Looks, variants and accessibility follow the official site. The theme is the token set from its create page. A size the
+variants lack becomes a new `size` variant, not a `className`.
 
 ### R16. Page shells start from the official Blocks
-Sidebar, dashboard and login keep the structure and spacing of the official examples. Build by hand only what
-no Block has.
+Sidebar, dashboard and login keep the structure and spacing of the official examples. Build by hand only what no Block
+has.
 
 ### R17. One table assigns fonts and spacing to roles
-Decide once, for the whole app, which standard token a page title, a section title and body text use, and how
-pages are spaced. Screens that decide for themselves drift apart.
+Decide once, for the whole app, which standard token a page title, a section title and body text use, and how pages are
+spaced. Screens that decide for themselves drift apart.
 
 ### R18. Text is written for the person using the screen
-In their language, about what the feature does for them. Not on a screen: request codes, how the system works
-inside (ledger, gate, command, event, projection, delegation token), how the project is run. Design documents
-are not screen text; rewrite their sentences.
+Write in their language, about what the feature does for them. Keep request codes, inner workings (ledger, gate,
+command, event, projection, delegation token) and how the project is run off the screen. Design documents are not screen
+text; rewrite their sentences.
 
 ## Undo screens
 
 What undo does and which events have it: [undo scope guide](undo-scope-guide.md). On the screen:
 
-- **Never guess whether something can be undone.** Ask `undoStatus` for the list, `previewUndo` for the
-  dialog.
-- **One dialog for every kind of change.** It shows the preview's `changes` as text: lists joined, an empty
-  value as "—". No raw JSON.
+- **Never guess whether something can be undone.** Ask `undoStatus` for the list, `previewUndo` for the dialog.
+- **One dialog for every kind of change.** It shows the preview's `changes` as text: lists joined, an empty value as
+  "—". No raw JSON.
 - **"Undo" in a toast** right after a write uses the answer's `operation.seq`.
-- **Show the reason as it is** for `unavailable` and `blocked`: the domain wrote it for people. Have a screen
-  for `denied` and `already_undone` too.
-- **Offer the way back.** With `already_undone`, `undoneBy.seq` is the undo that did it: link the two rows in the history. The button
-  undoes `undoNext.seq`: "Restore" on a change that is undone, "Undo" on one that is `restored`, since that one is in effect
-  again. Ask `undoStatus` for `undoNext.seq` first.
-- **Losses are confirmed by the person**, then sent as `acceptLosses: true`. After `undo.plan_changed`, load
-  the preview again and ask again.
-- **Offer one way to the same result.** If a restore command has its own button, the undo flow does not show
-  beside it, and not every row has an undo button.
+- **Show the reason as it is** for `unavailable` and `blocked`: the domain wrote it for people. Have a screen for
+  `denied` and `already_undone` too.
+- **Offer the way back.** With `already_undone`, `undoneBy.seq` is the undo that did it: link the two rows in the
+  history. The button undoes `undoNext.seq`; ask `undoStatus` for that sequence first. Label it "Restore" on a change
+  that is undone, and "Undo" on one that is `restored`, since that one is in effect again.
+- **Losses are confirmed by the person**, then sent as `acceptLosses: true`. After `undo.plan_changed`, load the preview
+  again and ask again.
+- **Offer one way to the same result.** If a restore command has its own button, do not show the undo flow beside it.
+  Not every row has an undo button.
 
 ## Addresses
 
@@ -140,10 +134,10 @@ A page about one thing is singular (`/client`), a list is plural (`/clients`).
 
 ## Routes you write by hand
 
-Most routes only pass on what the kernel answers ([a REST surface](integration-guide.md#1-a-rest-surface)). A route
-that answers something of its own should refuse in the same words, so that a client needs one way to read a
-refusal. The kernel hands out four functions for that; [`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md) uses the same ones. This route gives one command's
-contract to a client that is about to call it:
+Most routes only pass on what the kernel answers ([a REST surface](integration-guide.md#1-a-rest-surface)). A route that
+answers something of its own should refuse in the same words, so that a client needs one way to read a refusal. The
+kernel exports functions for that, and [`@sudoke/mcp`](https://unpkg.com/@sudoke/mcp/README.md) uses the same ones. This
+route gives one command's contract to a client that is about to call it:
 
 <!-- runnable: contract-route.ts -->
 ```ts
@@ -197,7 +191,7 @@ What each function takes: [reference](reference.md#surface-tools).
 - [ ] no `style="…"`
 - [ ] no color as a hex value
 - [ ] no font tokens of your own
-- [ ] missing components were added, not built — exceptions carry `check:ui-allow: reason`
+- [ ] missing components were added, not built; exceptions carry `check:ui-allow: reason`
 - [ ] pages follow the skeleton (R10), sizes come from variants (R12)
 - [ ] every text reads well to someone who has never seen the code (R18)
 

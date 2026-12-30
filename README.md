@@ -49,12 +49,12 @@ The [quick start](packages/kernel/README.md#quick-start) is one file that runs. 
 
 | You want to | Read |
 |---|---|
+| understand the idea | [Why this architecture](docs/concept/why-this-architecture.md) · [Concept](docs/concept/agent-first-app-concept.md) |
+| ask for a feature or a screen (planners) | [Feature request](docs/agents/dev/feature-request-guide.md) · [Screen request](docs/agents/dev/ui-request-guide.md) |
 | build an app | [Domain](packages/kernel/docs/domain-development-guide.md) · [REST and identity](packages/kernel/docs/integration-guide.md) · [Screens](packages/kernel/docs/surface-development-guide.md) · [Undo](packages/kernel/docs/undo-scope-guide.md) · [Reference](packages/kernel/docs/reference.md) |
 | run an app | [Operations](packages/kernel/docs/operations-guide.md) · [Upgrading](packages/kernel/docs/upgrading.md) |
-| support another database | [Storage port](packages/kernel/docs/storage-port.md) |
-| work on the kernel | [CONTRIBUTING](CONTRIBUTING.md) |
-
-The ideas behind it, the kernel's invariants and the forms for planners are in Korean: see the [Korean README](README.ko.md#더-읽기).
+| use an app through AI | [Working with an app through AI](docs/agents/external/surface-agent-guide.md) |
+| work on the kernel | [CONTRIBUTING](CONTRIBUTING.md) · [Kernel principles](docs/concept/kernel-principles.md) · [Storage port](packages/kernel/docs/storage-port.md) · [Scope and roadmap](docs/concept/roadmap.md) |
 
 ## License
 

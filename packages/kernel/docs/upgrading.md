@@ -1,12 +1,12 @@
 # Upgrading — start here
 
 For an app on an older `@sudoke/kernel`, and for the agent that upgrades it: find your version, do what
-[section 2](#2-what-your-version-has-to-do) says, verify. What each version changed is in the
-[list of changes](kernel-upgrade-guide.md). To hand the whole job to a coding agent, give it
-[the brief in section 5](#5-handing-it-to-an-agent).
+[section 2](#2-what-your-version-has-to-do) says, verify. To hand the whole job to a coding agent, give it
+[the brief in section 5](#5-handing-it-to-an-agent). What each version changed is in the
+[list of changes](kernel-upgrade-guide.md).
 
-**Is this the newest copy?** This page ships with every version and ends at that version. The copy in `node_modules` knows nothing of a
-later release. The newest one is always at <https://unpkg.com/@sudoke/kernel/docs/upgrading.md>.
+**Is this the newest copy?** This page ends at the version it ships with, so the copy in `node_modules` knows nothing of
+a later release. The newest one is always at <https://unpkg.com/@sudoke/kernel/docs/upgrading.md>.
 
 ## 1. Where are you, and where to
 
@@ -15,7 +15,8 @@ npm ls @sudoke/kernel @sudoke/infra-sqlite @sudoke/infra-postgres @sudoke/identi
 npm outdated   # the column Latest shows what is out
 ```
 
-Nothing else tells an app that a version is out. If `Latest` is outside the range in the table, you are reading an old copy of this page.
+Nothing else tells an app that a version is out. If `Latest` is outside the range in the table, you are reading an old
+copy of this page.
 
 | Package | Go to | |
 |---|---|---|
@@ -26,16 +27,14 @@ Nothing else tells an app that a version is out. If `Latest` is outside the rang
 | `@sudoke/dev-checks` | `^0.5.0` | a development dependency. Most of its tools need kernel 0.15 |
 | `zod` | `^4.6.7` | what the kernel asks for, and `@sudoke/mcp` as a peer |
 
-A caret installs the newest patch: `^0.15.0` gives the latest 0.15.x, which is the one to run. While the version is 0.x, a caret
-never crosses a minor: the step is always an edit of `package.json`.
-
-The packages of one release belong together: each of the others is made for one minor version of the kernel. npm refuses a new installation that
-mixes them (`ERESOLVE`). **In an app that is installed already npm may only warn** (`ERESOLVE overriding peer dependency`), install the pair and end with exit code 0.
-pnpm by its settings, yarn and `--legacy-peer-deps` let it pass as well. The app then stops when it starts, and says which package to raise.
-`npm ls @sudoke/kernel` shows it before that: such a pair is `invalid` there, and the command fails.
-
-After `npm install`, `npm ls @sudoke/kernel` must show **one** copy. Two copies mean that commands are
-registered in one kernel and storage in the other.
+- **Run the newest patch.** A caret installs it: `^0.15.0` gives the latest 0.15.x. While the version is 0.x, a caret
+  never crosses a minor, so an upgrade is always an edit of `package.json`.
+- **Raise all packages together.** Each of the others is made for one minor version of the kernel. npm refuses a new
+  installation that mixes them (`ERESOLVE`). **In an app that is installed already npm may only warn**
+  (`ERESOLVE overriding peer dependency`), install the pair and end with exit code 0. pnpm by its settings, yarn and
+  `--legacy-peer-deps` let it pass as well. The app then stops when it starts, and says which package to raise.
+- **Check with `npm ls @sudoke/kernel`** after `npm install`. A pair that does not fit is `invalid` there, and the
+  command fails. It must show **one** copy: with two, commands are registered in one kernel and storage in the other.
 
 ## 2. What your version has to do
 
@@ -44,27 +43,36 @@ registered in one kernel and storage in the other.
 | 0.15.x | Raise the packages. Nothing in the app changes |
 | 0.14 or older | Raise the packages to section 1, and do every row of the [checklist up to 0.15](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#2-checklist) from your version upward. **M** must be done, **O** is optional |
 
-That checklist is the page of 0.15.1, kept at that address. It also covers [going back to 0.14](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#going-back-to-014). What matters most in it:
+That checklist is the page of 0.15.1, kept at that address. It also covers
+[going back to 0.14](https://unpkg.com/@sudoke/kernel@0.15.1/docs/upgrading.md#going-back-to-014). What matters most in
+it:
 
-- **The database first, the code later.** Without schema generation 3 every request is refused with `gate.storage_not_prepared`.
+- **The database first, the code later.** Without schema generation 3 every request is refused with
+  `gate.storage_not_prepared`.
 - **Every client is refused once per command** with `gate.contract_changed` and has to read the catalog again.
-- **Login and MCP come from `@sudoke/identity` and `@sudoke/mcp`**, and an agent reads only what its delegation lists as `read:` entries.
+- **Login and MCP come from `@sudoke/identity` and `@sudoke/mcp`**, and an agent reads only what its delegation lists as
+  `read:` entries.
 
 ## 3. Procedure
 
 1. Work on a branch, and run the app's checks first. What fails before the upgrade is not its fault.
 2. Raise the packages of section 1 together. One copy of the kernel.
 3. Do what section 2 says until it compiles and boots.
-4. Run every check on a **temporary database and a free port**, never on production data. The tools are those of [`@sudoke/dev-checks`](https://unpkg.com/@sudoke/dev-checks/README.md).
-5. Rehearse on a restored **copy** of production: ask `db:status` with the new code, apply what it prints, and then run `check:ledger`. In this order, because `check:ledger` needs the new tables. On Postgres that is also the boot against real data.
-6. Compare the catalog. Run `catalog:dump` before and after
-   ([how](domain-development-guide.md#11-checking-your-work)); every command, query and event type should
-   still be there. From 0.14 or older all revisions change once, so compare names, versions and counts.
-7. The real database first: ask `db:status` with the new code and the environment of the deployment, and apply what it prints. Then deploy the code, and watch the first writes.
+4. Run every check on a **temporary database and a free port**, never on production data. The tools are those of
+   [`@sudoke/dev-checks`](https://unpkg.com/@sudoke/dev-checks/README.md).
+5. Rehearse on a restored **copy** of production, in this order: ask `db:status` with the new code, apply what it
+   prints, then run `check:ledger`, which needs the new tables. On Postgres that is also the boot against real data.
+6. Compare the catalog. Run `catalog:dump` before and after ([how](domain-development-guide.md#11-checking-your-work));
+   every command, query and event type should still be there. From 0.14 or older all revisions change once, so compare
+   names, versions and counts.
+7. Prepare the real database: ask `db:status` with the new code and the environment of the deployment, and apply what it
+   prints. Then deploy the code, and watch the first writes.
 8. Take the **O** rows as separate changes with their own tests.
 
-Trying a version before it is published: in the kernel repository, `npm run try-in-app -- --app <your app>`
-installs it without touching your `package.json` or the lock file, in an npm workspace for the root and all members at once. `npm ci` in the app, at the root of the workspace, takes it back. Tools that decide by the lock file whether something has changed do not notice it: run Turborepo with `--force`.
+**Trying a version before it is published:** in the kernel repository, `npm run try-in-app -- --app <your app>` installs
+it without touching your `package.json` or the lock file, in an npm workspace for the root and all members at once.
+`npm ci` in the app, at the root of the workspace, takes it back. Tools that decide by the lock file whether something
+has changed do not notice it: run Turborepo with `--force`.
 
 ## 4. When something goes wrong
 
@@ -95,8 +103,8 @@ installs it without touching your `package.json` or the lock file, in an npm wor
 
 ## 5. Handing it to an agent
 
-The brief below is everything a coding agent needs; it reads this page itself. Give it in the app's
-repository, and fill in nothing — the agent finds the versions.
+Give this brief to a coding agent in the app's repository, as it is. The agent finds the versions and reads this page
+itself.
 
 ```text
 Upgrade this app to the newest @sudoke packages.
@@ -130,5 +138,5 @@ has to do outside the code (SQL to apply before the deployment, delegation rows 
 the order in which to stop and start instances), and what going back would cost.
 ```
 
-What to look at in the report: that no command or query revision moved without a row explaining it, and the
-steps left for a person — they are usually the ones that matter in production.
+In the report, check two things: that no command or query revision moved without a row explaining it, and the steps left
+for a person. Those are usually the ones that matter in production.

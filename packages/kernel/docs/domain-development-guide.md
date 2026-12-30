@@ -1,8 +1,7 @@
 # Domain development guide
 
-How to write the business half of an app: commands, events, queries, rights and the assembly. The code in this
-guide is one small app, spread over the sections that explain it. Every file is printed whole, and the
-kernel's tests assemble and run them, so you can copy any of them to start.
+How to write the business half of an app: commands, events, queries, rights and the assembly. The files printed here form
+one small app. The kernel's tests assemble and run them as they stand, so you can copy any of them to start.
 
 0. [Five rules](#0-five-rules)
 1. [From a request to a command](#1-from-a-request-to-a-command)
@@ -22,19 +21,19 @@ kernel's tests assemble and run them, so you can copy any of them to start.
 1. **Every write is a command.** `execute` returns events and changes nothing itself. The kernel applies your
    projection rules and records the audit in the same transaction.
 2. **A refusal is a `GateError` with a registered code**, never a plain `Error`.
-3. **One file, one command**: `commands/<object>/<verb>.ts`. The name is the path — `client.setRegion` lives
-   in `commands/client/setRegion.ts`.
+3. **One file, one command**: `commands/<object>/<verb>.ts`. The name is the path: `client.setRegion` is in
+   `commands/client/setRegion.ts`.
 4. **A new command starts from a one-page request**, not from code.
-5. **An addition has five parts**: the definition, its line in the registry, the event's contract, projection
-   rule and history summary (when the event type is new), its line in both surface maps, and a test that shows
-   one success and one refusal.
+5. **An addition has all its parts**: the definition, its line in the registry, its line in both surface maps, and a test
+   that shows one success and one refusal. A new event type also has a contract, a projection rule, an undo answer and a
+   history summary.
 
-`npm run check:app` and `npm run check:domain` find missing parts. See [§11](#11-checking-your-work).
+`npm run check:app` and `npm run check:domain` find missing parts ([§11](#11-checking-your-work)).
 
 ## 1. From a request to a command
 
-A request is written in plain language: one sentence (*why it hurts → who does what → what is true
-afterwards*), a procedure, and rules. Each part becomes something in the code:
+Write the request in plain language: one sentence (*why it hurts → who does what → what is true afterwards*), a
+procedure, and rules. Each part becomes something in the code:
 
 | In the request | Becomes |
 |---|---|
@@ -44,11 +43,9 @@ afterwards*), a procedure, and rules. Each part becomes something in the code:
 | the rules | checks at the matching stage: rights, preconditions, invariants, transitions |
 
 - If the sentence needs "and", it is two requests.
-- A rule must be expressible as a refusal. "Manage it properly" is a wish; "a closed client cannot be changed"
-  is a rule.
-- When something is missing that only the user can decide — a policy, an operational fact, what to store —
-  ask. One question at a time, with options and a recommendation. Write the answer into the request: what is
-  not written there is not kept.
+- A rule must be expressible as a refusal: "a closed client cannot be changed", not "manage it properly".
+- When something is missing that only the user can decide (a policy, an operational fact, what to store), ask. One question
+  at a time, with options and a recommendation. Write the answer into the request.
 
 | Why it hurts | Action | Outcome | Rules | Command |
 |---|---|---|---|---|
@@ -76,8 +73,8 @@ src/
 surface/main/src/                 the default surface — holds the history summary    §4
 ```
 
-The kernel does not ask for these folders; another layout works as well. Whoever keeps this one can have it checked: `"layoutChecks": true` makes
-`check:domain` rely on the names of `commands/`, `event-contracts.ts`, `command-input-map.ts` and `surface/main/src` ([§11](#11-checking-your-work)).
+Another layout works as well. If you keep this one, `"layoutChecks": true` lets `check:domain` check it
+([§11](#11-checking-your-work)).
 
 ## 3. A command
 
@@ -146,22 +143,20 @@ export const clientSetRegion: CommandDefinition<z.infer<typeof input>, z.infer<t
 | `destructive` | — | `false` when it only adds data: a hint for clients that ask before risky calls |
 | `behaviorRevision` | — | bump it when the meaning changes but no schema does |
 
-- **Everything that reads storage is `async`**; `targetOf` is not, and it may be called before the input was
-  validated.
-- **These functions read; they do not write.** `db` answers `get` and `all` in them and refuses `run` and `exec` with
-  `gate.direct_write`. What changes is an event, and its rule writes it
-  ([§4](#4-events-and-projections)).
-- **`requestKey`, `dryRun` and `contract` are reserved.** The gate handles them; an input that declares one is
-  refused at registration.
-- The identity `invariants` and `execute` receive is the one of that moment: its `scopes` are what your policy's `scopesFor` answers
-  inside the transaction, not what the request arrived with.
-- `precondition`, `invariants` and `execute` run inside the write transaction. Keep network calls out of them:
-  every other writer waits, and after a few seconds is sent away with `gate.busy`. After 30 seconds without a statement the command itself is rolled back
-  (`gate.idle_limit`), and what it sent elsewhere stays sent. Ask with a dry run, call the outside, then send the command with the answer in its input.
+- **Everything that reads storage is `async`.** `targetOf` is not, and it may be called before the input is validated.
+- **These functions read; they do not write.** `db` answers `get` and `all` in them, and refuses `run` and `exec` with
+  `gate.direct_write`. Return an event, and let its rule write ([§4](#4-events-and-projections)).
+- **`requestKey`, `dryRun` and `contract` are reserved** for the gate. An input that declares one is refused at registration.
+- `invariants` and `execute` receive the identity of that moment: its `scopes` are what your policy's `scopesFor` answers
+  inside the transaction.
+- **Keep network calls out of `precondition`, `invariants` and `execute`.** They run inside the write transaction. Every
+  other writer waits, and after a few seconds gets `gate.busy`. After 30 seconds without a statement (the default) the command
+  itself is rolled back (`gate.idle_limit`), and what it sent elsewhere stays sent. Instead ask with a dry run, call the outside, then
+  send the command with the answer in its input.
 - **A password goes into the vault**, with `await setPassword(…)`, and into no event ([§8](#8-accounts-and-delegations)).
 
-Shared checks live beside the commands, and refusals carry the code and, where it helps, the query that shows
-the current state:
+Shared checks live beside the commands. A refusal carries the code and, where it helps, the query that shows the current
+state:
 
 <!-- runnable: src/domain/clients.ts -->
 ```ts
@@ -195,7 +190,7 @@ export const errorCodes: Record<string, ErrorCodeDefinition> = {
 }
 ```
 
-Creating something looks the same. The new id is made in `execute`:
+A command that creates something makes the new id in `execute`:
 
 <!-- runnable: src/domain/commands/client/register.ts -->
 ```ts
@@ -234,8 +229,8 @@ export const clientRegister: CommandDefinition<z.infer<typeof input>, z.infer<ty
 }
 ```
 
-A command exists once it is in the list. REST routes and MCP tools follow by themselves; the surface also
-wants its types:
+A command exists once it is in the list. REST routes and MCP tools follow by themselves; the surface also needs its
+types:
 
 <!-- runnable: src/domain/commands/index.ts -->
 ```ts
@@ -284,30 +279,30 @@ export interface CommandOutputs {
 
 ### Schemas
 
-Contracts are zod 4. The kernel publishes their structure, so callers learn types, required fields and limits
-without trying.
+Contracts are zod 4. The kernel publishes their structure, so callers learn types, required fields and limits from it.
 
-- **`.default(v)` or `.prefault(v)`**: `.default` answers a missing field with `v` as it is; `.prefault` sends
-  `v` through the checks first. They are different contracts.
+- **`.default(v)` and `.prefault(v)` are different contracts.** `.default` answers a missing field with `v` as it is;
+  `.prefault` sends `v` through the checks first.
 - Prefer `z.uuid()`, `z.email()`, `z.iso.datetime()` over the method forms.
-- A `.refine()` or `.transform()` shows only *that* it is there. When its body changes meaning, raise
-  `behaviorRevision`.
-- **A default function answers the same value on every call, or one that comes from the clock or from chance.** `.default(() => [])` is published
-  as its value; of `.default(() => crypto.randomUUID())` or of today's date the contract says only that it is dynamic, and the boot lists it
-  (`assembly.dynamic_default`). A value that differs by server or process makes servers disagree about the
-  revision: a host name, a setting, a time taken once at the start belongs in the handler (`execute`), not in a default
-  ([what the kernel cannot see](reference.md#what-a-revision-contains)). Default functions
-  have no side effects and build no state from the clock, such as a cache that ends in a minute: zod calls them whenever a value is missing, and
-  the kernel at boot, once of the two times with clocks (`Date`, `Temporal.Now`) that are more than a year ahead. When a dynamic one begins to
-  mean something else, raise `behaviorRevision`.
-- **On Workers, never build a default from a clock you took before** (`const now = Date.now`, then `.default(() => now())`). While a module starts, the clock of that runtime stands at 0:
-  the kernel records the constant 0 and cannot warn, and an isolate that seals inside a request gets another revision. `.default(() => Date.now())` is recognized in both places.
-- Keep to what JSON can carry. The catalog shows `z.map`, `z.set` and the like as `unsupported(…)`, and a contract the kernel cannot
-  read at all, such as one with a `z.symbol()`, does not boot ([the list](reference.md#what-a-revision-contains)).
+- A `.refine()` or `.transform()` shows only *that* it is there. When its body changes meaning, raise `behaviorRevision`.
+- Keep to what JSON can carry. The catalog shows `z.map`, `z.set` and the like as `unsupported(…)`. A contract the kernel
+  cannot read at all, such as one with a `z.symbol()`, does not boot.
+- **A default function answers the same value on every call, or one that comes from the clock or from chance.**
+  `.default(() => [])` is published as its value. Of `.default(() => crypto.randomUUID())`, or of today's date, the contract
+  says only that it is dynamic, and the boot lists it (`assembly.dynamic_default`). When a dynamic default begins to mean
+  something else, raise `behaviorRevision`. In a default function
+  - use no value that differs by server or process, such as a host name, a setting or a time taken once at the start:
+    servers would disagree about the revision. Compute it in the handler (`execute`);
+  - have no side effects, and build no state from the clock. zod calls the function whenever a value is missing, and the
+    kernel twice at boot, once with clocks more than a year ahead;
+  - on Workers, write `.default(() => Date.now())`, and never use a clock taken before (`const now = Date.now`). That clock
+    stands at 0 while a module starts, and the kernel records the 0 without a warning.
+
+The details: [what a revision contains](reference.md#what-a-revision-contains).
 
 ### Marking secrets and personal data
 
-Some fields need more than a type. `secret(schema)` says that a value must not be kept, `personal(schema)` that it is about a
+Mark a field with `secret(schema)` when its value must not be kept, and with `personal(schema)` when it is about a
 person:
 
 <!-- runnable: marks.ts -->
@@ -326,8 +321,8 @@ export const accountOpenOutput = z.strictObject({ id: z.uuid(), temporaryCode: s
 export const accountOpened = z.strictObject({ id: z.uuid(), email: personal(z.email()) })
 ```
 
-Before there were marks the kernel went by names: a field with "pass" in its name, or one listed in `secretFields`. That
-rule still works, as a safety net. It only hides, so mark what is secret:
+A name rule also hides fields with "pass" in their name and those listed in `secretFields`. It is only a safety net, so mark
+what is secret:
 
 | Where a value could stay | Name rule | `secret(…)` | `personal(…)` |
 |---|---|---|---|
@@ -339,29 +334,28 @@ rule still works, as a safety net. It only hides, so mark what is secret:
 | the values in an undo preview | hidden, with the group around it | hidden, with the group around it, if the compensation command's input has the mark | shown |
 
 - **A secret in a result is answered once.** A resend with the same `requestKey` gets the stored result without it, and
-  `omitted: ['temporaryCode']` says so. Give the caller a way to get a new one: a command that issues another code.
-- **A secret has no place in an event**: every projection rule and every reader of the ledger is handed it, and every backup has it. Keep the value in a table outside the ledger
-  and only a reference to it in the event.
-- A mark works anywhere in a contract: in nested objects, unions and lists, and inside or outside of `.optional()`,
-  `.nullable()` and `.default()`. A marked element of a list becomes `null`, so that the others keep their positions. In a
-  union, a field that one option marks is marked in all of them. A mark on a whole input or output covers all of it.
-- **Mark the fields, not the object around them.** A mark on a `z.string()` survives everything. One on a whole object is lost, without
-  a word, by `.strict()`, `.extend()`, `.pick()`, `.partial()` and [others](reference.md#marks), as a description is. If the whole
-  object has to be marked, put the mark last: `secret(z.object({…}).strict())`.
-- **A record keeps only what the contract knows.** A mistyped field is named and its value is not kept, and a command that does not
-  exist leaves no input at all ([what is recorded](reference.md#what-is-recorded)). What is sent in another shape than the marked
-  one is left out whole.
-- What a mark cannot find is a secret inside of a text that is not marked, or in a field declared as `z.any()`.
-- A sentence of your own about a marked field, in a `refine` or a `GateError`, is recorded as you write it. Do not quote the value.
-- Marks are published and part of the revision. Adding one is a change of the contract: clients read the catalog again.
-- On a query a mark is published and does nothing else, because reads are not recorded.
-- `personal` changes nothing about how a value is recorded. It says which fields go when [a person's data has to go](#erasing-a-persons-data).
+  `omitted: ['temporaryCode']`. Give the caller a command that issues a new one.
+- **A secret has no place in an event**: every projection rule, every reader of the ledger and every backup would get it.
+  Keep the value in a table outside the ledger, and only a reference to it in the event.
+- **Mark the fields, not the object around them.** A mark on a `z.string()` survives everything. One on a whole object is
+  lost silently by `.strict()`, `.extend()`, `.pick()`, `.partial()` and [others](reference.md#marks). If the whole object
+  has to be marked, put the mark last: `secret(z.object({…}).strict())`.
+- A mark works in nested objects, unions and lists, and inside or outside of `.optional()`, `.nullable()` and `.default()`.
+  A marked element of a list becomes `null`, so the others keep their positions. A field that one option of a union marks is
+  marked in all of them. A mark on a whole input or output covers all of it.
+- **A mark does not find** a secret inside a text that is not marked, or in a field declared as `z.any()`. A sentence of
+  your own in a `refine` or a `GateError` is recorded as you write it: do not quote a marked value.
+- **A record keeps only what the contract knows.** A mistyped field is named, and its value is not kept
+  ([what is recorded](reference.md#what-is-recorded)).
+- Marks are part of the revision: after adding one, clients read the catalog again. On a query a mark is published and does
+  nothing else, because reads are not recorded.
+- `personal` changes nothing about how a value is recorded. It says which fields go when
+  [a person's data has to go](#erasing-a-persons-data).
 
 ## 4. Events and projections
 
-An event states what happened, with everything a reader will need later — names of fields, never a whole table
-row. It is kept forever and cannot be corrected, so leave secrets out: no token, no password hash
-([marks](#marking-secrets-and-personal-data)).
+An event states what happened, with every field a reader will need later, and never a whole table row. It is kept forever
+and cannot be corrected, so put no secret in it: no token, no password hash ([marks](#marking-secrets-and-personal-data)).
 
 <!-- runnable: src/domain/event-contracts.ts -->
 ```ts
@@ -382,13 +376,13 @@ export const eventContracts = {
 }
 ```
 
-**The ledger records what the contract makes of the payload**, not the object `execute` returned: declared
-fields only, with the contract's defaults and transforms applied. Write every object of a contract with
-`.strict()`, nested ones too. A field you forgot to declare is then a refusal in your first test. The app does not
-boot with an object that would drop the field in silence instead; the message names the contract and the place. Use
-`z.looseObject(…)` only where the event must keep fields nobody can name in advance.
+**The ledger records what the contract makes of the payload**, not the object `execute` returned: declared fields only,
+with the contract's defaults and transforms applied. Write every object of a contract with `.strict()`, nested ones too. A
+field you forgot to declare is then refused in your first test. An object that would drop the field in silence does not boot;
+the message names the contract and the place. Use `z.looseObject(…)` only where the event must keep fields nobody can name in
+advance.
 
-The read tables are copies, made for reading. Each one is filled by rules, and the rules alone can rebuild it:
+Rules fill the read tables, and the rules alone can rebuild them:
 
 <!-- runnable: src/domain/app-projector.ts -->
 ```ts
@@ -425,7 +419,7 @@ export const appProjector: AppProjector = {
 }
 ```
 
-**Each of your tables is one of three kinds**, and is listed once:
+**List each of your tables once, as one of three kinds:**
 
 | List | The table | In a replay |
 |---|---|---|
@@ -433,18 +427,20 @@ export const appProjector: AppProjector = {
 | `preservedTables`, with a reason | is updated by rules, but something else fills it too | keeps its rows, and the rules that run write to it again. The reason has to cover that |
 | `outsideTables`, with a reason | is explained by no event, and no rule writes it: a queue, a cache, a table another system owns | not touched |
 
-**Each rule says which tables it writes.** `on.tables({ writes: […] }, () => { … })` declares it for all the rules inside;
-`on('client.closed', apply, { writes: ['clients', 'stats'] })` declares it for one, and inside a group it *replaces* what
-the group says. A rule that changes no table declares `writes: []`. A rule that deletes also names the tables whose foreign keys carry the deletion on (`ON DELETE CASCADE`, `SET NULL`). A rule that also reads another table of `initTables`
-names it in `reads`: the two are then rebuilt together. A table of the other two lists may stand there as well, but no rebuild empties it, so
-a replay begins with today's rows; the boot points that out ([when it is acceptable](reference.md#6-projections-and-replay)). The app does not boot with a rule that writes an unlisted table, or
-with an init table that no rule fills.
+**Declare which tables each rule writes:**
 
-`users` and `delegations` are declared like the others: your app decides how they are filled.
-Here events fill `delegations`, and `ensureUser` creates the accounts, so `users` is outside the ledger. With commands and
-rules for accounts, and a first account from `ensureUser`, it would belong in `preservedTables`, with rules that insert or update
-([why](https://unpkg.com/@sudoke/identity/README.md#accounts)); where an identity provider
-owns the accounts, there is no such table. `identityOutsideTables` is the password vault of `@sudoke/identity`.
+- `on.tables({ writes: […] }, () => { … })` declares it for all the rules inside.
+- `on('client.closed', apply, { writes: ['clients', 'stats'] })` declares it for one rule, and *replaces* what its group says.
+  `writes: []` means that the rule changes no table.
+- A rule that deletes also names the tables whose foreign keys carry the deletion on (`ON DELETE CASCADE`, `SET NULL`).
+- A rule that reads another table of `initTables` names it in `reads`: the two are then rebuilt together. Tables of the
+  other two lists may stand there too, but no rebuild empties them, so a replay begins with today's rows, and the boot
+  points that out ([when it is acceptable](reference.md#6-projections-and-replay)).
+- The app does not boot with a rule that writes an unlisted table, or with an init table that no rule fills.
+
+**`users` and `delegations` are declared like the others.** Here events fill `delegations`, and `ensureUser` creates the
+accounts, so `users` is outside the ledger. With commands and rules for the other accounts it belongs in `preservedTables`
+([§8](#8-accounts-and-delegations)). `identityOutsideTables` is the password vault of `@sudoke/identity`.
 
 <!-- runnable: src/domain/schema.ts -->
 ```ts
@@ -462,9 +458,9 @@ export async function ensureAppSchema(): Promise<void> {
 - `await` every statement. A forgotten one runs outside the transaction.
 - `get` answers `undefined` on SQLite and `null` on Postgres when there is no row. Test with `!row`.
 
-**Tables outside the ledger.** Some rows are no part of the history: a queue of mails to send, a counter of failed
-attempts, a cache. No event explains them, and no replay brings them back. List such a table in the projector, with the
-reason, and hooks can write it through a handle of its own:
+**Tables outside the ledger** hold rows that no event explains and no replay brings back: a queue of mails to send, a
+counter of failed attempts, a cache. List such a table in the projector, and write it from a hook through a handle of its
+own:
 
 ```ts
 import { outsideLedger } from '@sudoke/kernel'
@@ -477,15 +473,15 @@ const mails = outsideLedger('mail_queue') // or 'public.mail_queue'
 await mails.prepare('INSERT INTO mail_queue (id, client_id) VALUES (?, ?)').run(crypto.randomUUID(), i.clientId)
 ```
 
-- Write from `execute`. The row is then committed or rolled back with the command. A dry run, an undo preview, a query
-  and the policy's first look at a request have no such transaction: what a hook writes there stays.
-- Anything a screen or a rule relies on belongs in an event instead. These rows have no history, no undo and no audit.
-- To count refused requests, such as wrong codes, write from the [refusal observer](reference.md#the-refusal-observer): a row that
-  `execute` wrote is rolled back with the refusal.
-- `db` still writes in projection rules, and in code that runs outside a kernel call: the schema above, a migration, a
-  script, a route of your own.
+- Write from `execute`: the row is committed or rolled back with the command. A dry run, an undo preview, a query and the
+  policy's first look at a request have no such transaction, so what a hook writes there stays.
+- Put what a screen or a rule relies on into an event. These rows have no history, no undo and no audit.
+- To count refused requests, such as wrong codes, write from the [refusal observer](reference.md#the-refusal-observer): a
+  row that `execute` wrote is rolled back with the refusal.
+- `db` still writes in projection rules, and outside a kernel call: the schema above, a migration, a script, a route of your
+  own.
 
-History screens show one sentence per event, written by the surface in its users' language:
+**History screens show one sentence per event**, written by the surface in its users' language:
 
 <!-- runnable: surface/main/src/summary.ts -->
 ```ts
@@ -509,19 +505,19 @@ export function summarize(type: string, e: any): string {
 }
 ```
 
-**Reading past events in a command** goes through the kernel, never through the `events` table:
+**To read past events in a command**, use the kernel's functions, never the `events` table:
 
 ```ts
 const later = await readDomainEventsAfter(seq, { types: ['client.regionChanged'], aggregateIds: [clientId] })
 ```
 
-See [Reads](reference.md#5-reads) for all of them. Their payloads are complete, so never show them to a
-person; screens use `readLedger`.
+All of them are in [Reads](reference.md#5-reads). Their payloads are complete, so never show them to a person; screens use
+`readLedger`.
 
 ### Changing the shape of an event
 
-An event stays as it was written while the app moves on. Everything that reads it still sees
-one shape, the present one: say how a payload of the old version becomes one of the next, and the kernel does it on the way out.
+A recorded event stays as it was written. Say how a payload of one version becomes one of the next, and every reader sees
+only the present shape.
 
 Here a contact was first recorded with one `fullName`:
 
@@ -551,40 +547,40 @@ export function registerContactEvents(): void {
 
 Then:
 
-4. **Change the readers** to the new shape and nothing else: projection rules, undo declarations and handlers, commands that read past
-   events, history summaries. Take the old fallbacks out ("if `fullName` is there, …"). They have no more events to meet.
-5. **Check the steps against real events.** `verifyEventTranslations()` on a restored backup translates every old event of the
-   ledger and compares it with the present contract. `[]` means that all of them fit
+4. **Change the readers** to the new shape and nothing else: projection rules, undo declarations and handlers, commands
+   that read past events, history summaries. Remove their fallbacks for the old shape.
+5. **Check the steps against real events.** `verifyEventTranslations()` on a restored backup translates every old event of
+   the ledger and compares it with the present contract. `[]` means that all of them fit
    ([operations](operations-guide.md#when-the-shape-of-an-event-changes)).
 6. **Rebuild** the tables whose rules now fill something new.
 
-What a step has to know:
+Rules for a step:
 
-- It is a **pure, synchronous function of the payload**. No database, no clock, no randomness, nothing to wait for: an event has to
-  read the same today and in a year. `db`, `outsideLedger` and `storageOf()` are refused in it, reads too, and so is a promise. The kernel
-  cannot see a `Date.now()`; leave it out yourself.
-- It leads **one version up**. For the next change add `2: …` and leave the first step alone: a row of version 1 goes through both. The
-  app does not boot while a step is missing.
-- It fills in **everything the contract would fill in**, defaults included. Only what is written passes the contract, not what
-  is read.
-- What the old event never knew cannot be made up. Put `null` there and let the contract allow it.
+- **It is a pure, synchronous function of the payload.** No database, no clock, no randomness: an event has to read the same
+  in a year. `db`, `outsideLedger`, `storageOf()` and a promise are refused, reads too. The kernel cannot see a
+  `Date.now()`; leave it out yourself.
+- **It leads one version up.** For the next change add `2: …` and leave the first step alone: a row of version 1 goes
+  through both. The app does not boot while a step is missing.
+- **It fills in everything the contract would fill in**, defaults included. Only what is written passes the contract, not
+  what is read.
+- For what the old event never knew, put `null` there and let the contract allow it.
 - If a step throws, the read fails, and the command or replay with it. No reader gets a payload that was not translated.
 
-**An added optional field needs no version and no translation; everything else needs both.** Without the field an old event is still what the
-contract allows, and readers have to cope with that anyway. The [release check](operations-guide.md#8-releases-and-their-manifests) draws the
-line for you:
+**An added optional field needs no version and no translation; everything else needs both.** An old event without the field
+still fits the contract. The [release check](operations-guide.md#8-releases-and-their-manifests) draws the line for you:
 
-- It lets through a new field that is `.optional()`, `.nullish()` or `z.exactOptional(…)`, at the top or in a nested strict object, a list or a union.
-- It reports a new field with a default. New events get the value, but nothing fills it into an old one, although the contract
-  promises it. Make it optional, or raise the version and let the step fill it in.
-- It reports everything else: a required field, one removed, renamed or of another type, any other constraint, required made optional or the
-  reverse, and a field added to an open object (`z.looseObject`), where old events may hold something else under that name.
+| Change | Release check |
+|---|---|
+| a new field that is `.optional()`, `.nullish()` or `z.exactOptional(…)`, at the top or in a nested strict object, a list or a union | passes |
+| a new field with a default | reported: nothing fills the value into an old event, although the contract promises it. Make the field optional, or raise the version and let the step fill it in |
+| a required field; a field removed, renamed or of another type; any other constraint; required made optional or the reverse | reported |
+| a field added to an open object (`z.looseObject`) | reported: old events may hold something else under that name |
 
 ### Erasing a person's data
 
-No row of the ledger is ever deleted. What can go is its content: `erasePersonalContent` blanks the fields that the contracts mark
-`personal(…)`. It works only inside a command's `execute`. So the gate decides who may do it, it is done together with the rest of the
-command or not at all, and the ledger tells that it was done.
+No row of the ledger is ever deleted, but its content can go: `erasePersonalContent` blanks the fields that the contracts
+mark `personal(…)`. It works only inside a command's `execute`, so the gate decides who may do it, it commits or rolls back
+with the command, and the ledger tells that it was done.
 
 <!-- runnable: erase-contact.ts -->
 ```ts
@@ -624,40 +620,41 @@ export const eraseContact: CommandDefinition<{ contactId: string }> = {
 }
 ```
 
-The success audit of the command has `kernelWork: [{ kind: 'content.personal_erased', events: 1, fields: 2, audits: 1, … }]`: counts and
+The success audit has `kernelWork: [{ kind: 'content.personal_erased', events: 1, fields: 2, audits: 1, … }]`: counts and
 never a value. Each changed event says in `contentErased` which command run did it, when, and which fields.
 
-**What goes with the event.** The input of a command holds the same name, and so may its result. For every selected event the
-kernel also erases, of the operation that wrote it, the input and the subject's name in the audit record, and the personal fields of the
-stored result. The record of a refusal also loses its sentence, because you wrote it and it may hold a name ("Kim is already registered"). It keeps the
-stage and the code, so it still says what kind of refusal it was. [Which rows a selection covers](reference.md#erasing-content) lists the rest: attempts, commands without an event, and
-records from before 0.15 are selected by number.
+**What goes with the event.** The input and the result of the command that wrote it may hold the same name. For every
+selected event the kernel therefore also erases the input and the subject's name in the audit record of its operation, and
+the personal fields of the stored result.
 
-An operation has one record and one stored result. If it also wrote events about somebody else, an import of many people for example, what these two say about
-the others goes too. The events of the others stay. `sharedOperations` in the answer counts such operations.
+- Records that belong to no selected event have to be selected themselves: attempts, commands without an event, and audit
+  records from before 0.15 ([which rows a selection covers](reference.md#erasing-content)).
+- The record of a refusal also loses its sentence, because it may hold a name. It keeps the stage and the code.
+- If one operation wrote events about several people, such as an import, its audit record and stored result lose what they
+  say about the others too; the events of the others stay. `sharedOperations` in the answer counts such operations.
 
 What your app has to do:
 
-- **Select everything that is about the person.** The kernel does not know who a record is about. An order that repeats the customer's
-  name is a target of its own: add it to `aggregates`.
-- **Let rules, translations and handlers take the null.** A field marked personal can be `null` in any event of the past, no matter what its contract
-  says. `verifyProjectionTables()` on a copy, after an erasure there, finds the rules that cannot.
-- **Blank the read tables with an event**, as above. The kernel does not do it and cannot tell that it is missing: the live rows then keep the data until
-  the next rebuild.
-- **Tell clients not to resend.** A resend of an old request is still answered, and is recorded as an attempt with the input it brought: the data is back.
-  Erase or prune the attempts once more after a while ([operations](operations-guide.md#erasing-content)).
-- **Declare the undo of the erasing event as `unavailable`.** An earlier change whose old value was erased cannot be undone either:
-  with `registerFieldUndo` it is `undo.content_erased`. A handler of your own looks at `contentErased` of its source events and answers
-  a blocker with that code.
-- **Keep personal data out where it cannot be found**: the id of a target and a request key are never erased.
-- **Erase what your refusal observer stored.** It was told the sentence and the input at the time, and what it wrote down is in a table of yours.
-  What need not be in an event is better left out in the first place.
+- **Select everything that is about the person.** The kernel does not know. An order that repeats the customer's name is a
+  target of its own: add it to `aggregates`.
+- **Let rules, translations and handlers take the null.** A field marked personal can be `null` in any past event, whatever
+  its contract says. `verifyProjectionTables()` on a copy, after an erasure there, finds the rules that cannot.
+- **Blank the read tables with an event**, as above. The kernel does not do it and cannot tell that it is missing: the live
+  rows then keep the data until the next rebuild.
+- **Tell clients not to resend.** A resend of an old request is still answered, and its input is recorded as an attempt: the
+  data is back. Erase or prune the attempts once more after a while ([operations](operations-guide.md#erasing-content)).
+- **Declare the undo of the erasing event as `unavailable`.** An earlier change whose old value was erased cannot be undone
+  either. `registerFieldUndo` answers `undo.content_erased`; a handler of your own checks `contentErased` of its source
+  events and answers a blocker with that code.
+- **Keep personal data out of the id of a target and out of request keys.** Those are never erased.
+- **Erase what your refusal observer stored.** It was told the sentence and the input.
 
 ### Removing a retired field for good
 
-[A new version](#changing-the-shape-of-an-event) that drops a field hides it: no reader gets it any more. The old rows still hold it. When it
-must not be there, a password hash for example, `dropRetiredContent` records the old events again in the present shape, and takes out of those of the
-present version what a strict contract does not declare. It takes the same selection and touches neither personal fields nor the sentence of a refusal.
+[A new version](#changing-the-shape-of-an-event) that drops a field hides it from every reader, but the old rows still hold
+it. When it must not be there, such as a password hash, use `dropRetiredContent`. It records old events again in the present
+shape, and takes out of those of the present version what a strict contract does not declare. It takes the same selection as
+`erasePersonalContent`, and touches neither personal fields nor the sentence of a refusal.
 
 <!-- runnable: drop-retired.ts -->
 ```ts
@@ -683,18 +680,18 @@ export const dropRetired: CommandDefinition<{ after: number }> = {
 }
 ```
 
-- **If the contract is open** (`z.looseObject`, `.catchall`, `z.any()`), nothing tells a retired field from one that is accepted on purpose, and a translation
-  like `(p) => ({ ...p, plan: 'free' })` carries it along. Such events are refused until you name the fields:
-  `dropRetiredContent(selection, { fields: { 'contact.registered': ['passwordHash'] } })`. [How paths are spelled, and what else they
-  reach](reference.md#naming-the-fields-to-drop).
-- What a translation answers has to fit the present contract, or the command fails and changes nothing. Afterwards the row is all there
-  is: a field the translation forgot would be lost. Run `verifyEventTranslations()` first.
-- The input in audit records and the stored results keep what they would keep if they were recorded today: a field that the command's input no
-  longer has goes there too, and one that a strict output refuses. An output that is not strict lets it through, so it stays until you name it
-  (`undeclaredLeft` counts such results). Of a command that no longer exists the whole input and result go.
+- **If the contract is open** (`z.looseObject`, `.catchall`, `z.any()`), nothing tells a retired field from one accepted on
+  purpose, and a translation like `(p) => ({ ...p, plan: 'free' })` carries it along. Such events are refused until you name
+  the fields: `dropRetiredContent(selection, { fields: { 'contact.registered': ['passwordHash'] } })`
+  ([paths, and what else they reach](reference.md#naming-the-fields-to-drop)).
+- **Run `verifyEventTranslations()` first.** What a translation answers has to fit the present contract, or the command
+  fails and changes nothing. Afterwards the row is all there is: a field the translation forgot is lost.
+- **The input in audit records and the stored results** keep what they would keep if they were recorded today. A field that
+  the output lets through because it is not strict stays until you name it (`undeclaredLeft` counts such results). Of a
+  command that no longer exists the whole input and result go.
 - Leave the translation registered. Other rows and other databases still need it.
 
-Both are final. How to go about it on a live system: [operations](operations-guide.md#erasing-content).
+Both erasures are final. How to go about them on a live system: [operations](operations-guide.md#erasing-content).
 
 ## 5. Queries
 
@@ -729,47 +726,57 @@ export const clients: QueryDefinition = {
 }
 ```
 
-- `allowedRoles` limits a query to roles; leaving it out opens it to everyone signed in. Never check the role
-  inside the handler: the catalog would promise something else.
-- **`scope`, `targetOf`** — for a query that reads something of one target. The kernel asks the delegation and then
-  your policy's `authorize` before the handler runs, on every surface. `targetOf` may be `async`, for a target that
-  has to be looked up (a seat's store). Leave `scope` out when the answer belongs to no target: an agent whose
-  delegation is limited to targets then cannot call the query at all.
-- **A call without a target** asks for the caller's whole range. `authorize` gets `undefined` and allows it, or refuses
-  it ("name one client"). The kernel cannot filter rows, so the handler does, by the caller's scope and by
-  `frame.delegationTargets`: the targets an agent is limited to, or `undefined` when its delegation limits none.
-  Without the promise `clientScoped: true`, such an agent has to name a target.
-- **`targetOfRow`** lets the kernel hold the handler to that promise. One row outside, and the caller gets
+**Who may ask**
+
+- `allowedRoles` limits a query to roles; leaving it out opens it to everyone signed in. Never check the role inside the
+  handler: the catalog would promise something else.
+- `public: true` answers without a login. Use it for what a login screen needs and little else.
+- **`scope` and `targetOf`** are for a query that reads something of one target. The kernel asks the delegation and then your
+  policy's `authorize` before the handler runs, on every surface. `targetOf` may be `async`, for a target that has to be
+  looked up.
+- Leave `scope` out when the answer belongs to no target. An agent whose delegation is limited to targets then cannot call
+  the query at all.
+
+**Which rows**
+
+- **A call without a target** asks for the caller's whole range. `authorize` gets `undefined` and allows it, or refuses it
+  ("name one client"). The handler then filters the rows, by the caller's scope and by `frame.delegationTargets`: the targets
+  an agent is limited to, or `undefined` when its delegation limits none.
+- **`clientScoped: true`** is the promise that the handler does so. Without it, an agent limited to targets has to name one.
+- **`targetOfRow`** lets the kernel hold the handler to that promise. If one row is outside, the caller gets
   `query.scope_violation` and none of the rows. In tests, `scopeViolations(name, result, me)` names the rows' targets.
-- **`rowsOf`** says where the rows are when the answer is an object around a list. For `{ items: […], total }` declare
-  `rowsOf: (page) => page.items` beside `targetOfRow`; without it the kernel takes the whole object for one row and
-  checks none of the items. Several lists in one answer are joined: `rowsOf: (r) => [...r.mine, ...r.shared]`.
-  When an answer has rows and none names a target, nothing was checked: `scopeViolations` says so in one line, and the standard error once
-  (`row_check.no_target`, [what counts as empty](reference.md#5-reads)).
-  Where rows without a target are right beside others, that line can be a false alarm ([what to do](reference.md#5-reads)).
-- **Some answers cannot be checked by their rows**: sums, or rows about people who belong to several targets. Declare no `targetOfRow` there. **The handler
-  has to filter by the caller's own range first**, the targets this person may see, and then by `frame.target` and `frame.delegationTargets`. Those two alone are not enough: for a
-  person who names no target **both are `undefined`**, and a handler that goes by them answers the sum over everybody's targets. Nothing in the kernel notices.
-  A test of its own has to show it. Ask **as a person, not through a delegation, and without a target**: somebody who may see A only, with data of B in the database, and
-  compare the numbers. Then once more as an agent limited to A.
-- A query reads. `db` refuses to write in `targetOf`, `targetOfRow`, `rowsOf` and the handler, as it does in a command.
-  To fill a cache on the way, write through `outsideLedger(table)`.
-- `public: true` answers without a login. It is an allowlist of one; use it for a login screen's needs and
-  little else.
+- **`rowsOf`** says where the rows are in an answer like `{ items: […], total }`: `rowsOf: (page) => page.items`. Without it
+  the kernel takes the whole object for one row and checks none of the items. Join several lists:
+  `rowsOf: (r) => [...r.mine, ...r.shared]`.
+- When an answer has rows and none names a target, nothing was checked. `scopeViolations` says so in one line, and the
+  standard error once (`row_check.no_target`). It can be a false alarm where rows without a target are right
+  ([what to do, and what counts as empty](reference.md#5-reads)).
+
+**Sums, and rows about people who belong to several targets, cannot be checked this way.** Declare no `targetOfRow` there:
+
+- **Filter by the caller's own range first**, the targets this person may see, and then by `frame.target` and
+  `frame.delegationTargets`. For a person who names no target **both are `undefined`**: a handler that goes by them alone
+  answers the sum over everybody's targets, and nothing in the kernel notices.
+- **Write a test for it.** Ask **as a person, not through a delegation, and without a target**: somebody who may see A only,
+  with data of B in the database. Compare the numbers. Then ask once more as an agent limited to A.
+
+**Everything else**
+
+- A query reads. `db` refuses to write in `targetOf`, `targetOfRow`, `rowsOf` and the handler, as it does in a command. To
+  fill a cache on the way, write through `outsideLedger(table)`.
 - Parameters arrive as text from a URL. `z.coerce.number()` turns them into numbers.
-- To refuse — a missing record, say — throw a `GateError` with a registered code, from the handler or from
+- To refuse, for a missing record for example, throw a `GateError` with a registered code, from the handler or from
   `targetOf`. Any other exception tells the caller to try again later.
-- `output` is published, and compared with real answers by your tests (`contractViolations`), not on every
-  call.
+- `output` is published, and compared with real answers by your tests (`contractViolations`), not on every call.
 
 ## 6. Steps that must come in order
 
-When something waits between steps, write the steps down as a table instead of testing the status in every
-command. Stage 7 enforces it, and the catalog shows callers which step is legal next.
+When something waits between steps, write the steps down as a table instead of testing the status in every command. Stage 7
+enforces it, and the catalog shows callers which step is legal next.
 
-The kernel holds a command to the table on both ends. Before the run, a rule must lead away from the current
-status. After your projection rules ran, still in the same transaction, it asks `current` again: unless the
-status is one such a rule leads to, everything is taken back with `gate.transition_mismatch`.
+Before the run, a rule must lead away from the current status. After your projection rules ran, still in the same
+transaction, the kernel asks `current` again. Unless the status is one such a rule leads to, everything is taken back with
+`gate.transition_mismatch`. A dry run ends before the run, so it cannot see a mismatch.
 
 <!-- runnable: src/domain/transitions.ts -->
 ```ts
@@ -817,26 +824,25 @@ export const clientClose: CommandDefinition<z.infer<typeof input>, z.infer<typeo
 }
 ```
 
-- **Several rules from one status** — approve or reject, say. Without more, any of them will do. When the caller
-  chooses, say how: `target: (i) => i.decision`. A choice the table does not allow is refused before anything
-  runs, and the run must end exactly there. No field name has a meaning of its own.
-- **A command that creates its target** has none before the run. `current` receives the command's result as its
-  second argument, and only the second time: `current: async (i, made) => made ? { id: made.id, status: await
-  statusOf(made.id) } : { id: null, status: 'none' }`, with a rule `{ from: 'none', to: 'draft', … }`.
-- **A command that deletes its target** needs a name for "gone": let `current` answer a status such as `'deleted'`
-  when the row is missing, and let the rule lead there.
-- A dry run ends before the run, so it cannot see a mismatch.
+- **Several rules from one status**, such as approve or reject: without more, any of them will do. When the caller chooses,
+  say how: `target: (i) => i.decision`. A choice the table does not allow is refused before anything runs, and the run
+  must end exactly there. No field name has a meaning of its own.
+- **A command that creates its target** has none before the run. `current` receives the command's result as its second
+  argument, and only the second time: `current: async (i, made) => made ? { id: made.id, status: await statusOf(made.id) } :
+  { id: null, status: 'none' }`, with a rule `{ from: 'none', to: 'draft', … }`.
+- **A command that deletes its target** needs a name for "gone": let `current` answer a status such as `'deleted'` when the
+  row is missing, and let the rule lead there.
 
-This one also shows the **warning pattern** for work that is hard to take back: refuse once with a `canForce`
-code, run when the caller comes back with `force: true`. Leave a snapshot in the event if the thing
-disappears, so that it can be restored.
+`client.close` also shows the **warning pattern** for work that is hard to take back: refuse once with a `canForce` code, run
+when the caller comes back with `force: true`. If the thing disappears, leave a snapshot in the event so that it can be
+restored.
 
 ## 7. Who may touch what
 
-`allowedRoles` answers "may a manager do this at all". "May *this* manager do it to *this* client" is your
-policy's answer. Commands with a `scope` other than `'none'` ask it, at the request and again inside the
-transaction. Queries with a `scope` ask it before they read. `scopesFor` is asked once more by every write, with or without a
-`scope`, so keep it to a short read.
+`allowedRoles` answers "may a manager do this at all". Your policy answers "may *this* manager do it to *this* client".
+
+Commands with a `scope` other than `'none'` ask it at the request and again inside the transaction, queries with a `scope`
+before they read. Every write asks `scopesFor` once more, with or without a `scope`, so keep that to a short read.
 
 <!-- runnable: src/domain/app-policy.ts -->
 ```ts
@@ -869,21 +875,26 @@ export function mayRead(me: Identity, clientId: string, delegated?: readonly str
 
 ## 8. Accounts and delegations
 
-The kernel asks who somebody is at every request and again when a write runs,
-so a change of role, a deactivated account or a revoked delegation counts at once. It asks an **identity source** that the app registers. Here that is
-[`@sudoke/identity`](https://www.npmjs.com/package/@sudoke/identity), with accounts in a table of the app's database; with an identity provider it is
-[a function of yours](integration-guide.md#5-authenticating-callers-yourself), and there is no table of accounts.
+The kernel asks who somebody is at every request and again when a write runs, so a change of role, a deactivated account or
+a revoked delegation counts at once. It asks an **identity source** that the app registers. Here that is
+[`@sudoke/identity`](https://www.npmjs.com/package/@sudoke/identity), with accounts in a table of the app's database. With an
+identity provider it is [a function of yours](integration-guide.md#5-authenticating-callers-yourself), and there is no table
+of accounts.
 
 | Table | Columns | Whose |
 |---|---|---|
-| `users` | `id` · `email` · `name` · `role` · `status` (`active`; anything else is refused) · `password`, empty (it held the hash up to 0.14) | `@sudoke/identity` |
-| `user_credentials` | password hashes, the vault. Written by `setPassword`, `ensureUser` and a login | `@sudoke/identity` |
+| `users` | `id` · `email` · `name` · `role` · `status` (`active`; anything else is refused) · `password` (unused, stays empty) | `@sudoke/identity` |
+| `user_credentials` | password hashes, the vault. Written by `setPassword`, `removePassword`, `ensureUser` and a login | `@sudoke/identity` |
 | `delegations` | `id` · `subject_id` (whose rights) · `name` (the agent) · `scopes` (JSON list) · `issued_at` · `expires_at` · `revoked_at` | the kernel |
 
-`users` and `delegations` are filled by **your** events. Commands such as `user.register`, `user.setRole` and `user.setActive` are ordinary commands whose
-projection rules write `users`. The very first account comes from `ensureUser`, and no event tells of it: the table is then one of `preservedTables`, and the rule for a new account
-inserts **or updates** ([example](https://unpkg.com/@sudoke/identity/README.md#passwords-and-the-vault)), or a rebuild stops at the rows that are still there. On Postgres with a kernel schema of its
-own, write `sudoke.users` and `sudoke.delegations`. A role that `registerRoles` does not list makes nobody of its owner.
+**`users` and `delegations` are filled by your events:**
+
+- `user.register`, `user.setRole` and `user.setActive` are ordinary commands whose projection rules write `users`.
+- The very first account comes from `ensureUser`, and no event tells of it. So the table is one of `preservedTables`, and the
+  rule for a new account inserts **or updates** ([example](https://unpkg.com/@sudoke/identity/README.md#passwords-and-the-vault));
+  otherwise a rebuild stops at the rows that are still there.
+- On Postgres with a kernel schema of its own, write `sudoke.users` and `sudoke.delegations`.
+- An account whose role `registerRoles` does not list is nobody.
 
 **A password is in no event.** The event says that it changed. The hash goes into the vault, in the same transaction:
 
@@ -921,10 +932,10 @@ export const userChangePassword: CommandDefinition<z.infer<typeof input>, null> 
 }
 ```
 
-`secret(…)` keeps both fields out of the audit and of recorded attempts. A command that creates an account calls `setPassword` the same way and answers a
-temporary password in a field marked `secret`. One that takes a password away calls `removePassword(userId)`.
+A command that creates an account calls `setPassword` the same way and answers a temporary password in a field marked
+`secret`. One that takes a password away calls `removePassword(userId)`.
 
-A delegation lends an agent part of one person's rights, and only what its entries say:
+**A delegation** lends an agent part of one person's rights, and only what its entries say:
 
 | Entry | Commands | Queries |
 |---|---|---|
@@ -933,9 +944,10 @@ A delegation lends an agent part of one person's rights, and only what its entri
 | `'read:*'` · `'read:*:target'` | none | all · all, for this target |
 | `'read:query'` · `'read:query:target'` | none | this one · for this target |
 
-An agent that may write a client may therefore not read it unless an entry says so. An entry with a target never
-covers a command or query without a `scope`: nothing would prove the target. Where your code has to know what an entry covers, a screen
-that lists delegations for instance, ask `delegationGrantOf(entry)` and do not take the text apart ([reference](reference.md#3-identity)).
+- An agent that may write a client may therefore not read it unless an entry says so.
+- An entry with a target never covers a command or query without a `scope`: nothing would prove the target.
+- Where your code has to know what an entry covers, such as a screen that lists delegations, ask `delegationGrantOf(entry)`
+  and do not take the text apart ([reference](reference.md#3-identity)).
 
 <!-- runnable: src/domain/commands/delegation/issue.ts -->
 ```ts
@@ -1003,13 +1015,13 @@ export const delegationRevoke: CommandDefinition<z.infer<typeof input>, null> = 
 }
 ```
 
-The token is part of the result. Calls like this one go without a `requestKey`: a stored result would keep the
+The token is part of the result. Send calls like `delegation.issue` without a `requestKey`: a stored result would keep the
 token in plain text.
 
 ## 9. Undo
 
-Every event type needs an answer: how it is undone, or why not. Ordinary changes cost a declaration that names
-the previous value and the command that restores it:
+Every event type needs an answer, or the app does not boot: how it is undone, or why not. For ordinary changes, declare the
+previous value and the command that restores it:
 
 <!-- runnable: src/domain/undo.ts -->
 ```ts
@@ -1048,8 +1060,8 @@ Which types to open, and how to plan deletes and merges: [undo scope guide](undo
 
 ## 10. Assembly
 
-One function puts everything together. Storage comes first, the seal last. It starts no server and adds no
-data: tests and tools call it too.
+One function puts everything together. Storage comes first, the seal last. It starts no server and adds no data: tests and
+tools call it too.
 
 <!-- runnable: src/assemble.ts -->
 ```ts
@@ -1090,9 +1102,9 @@ export async function assembleApp(): Promise<void> {
 }
 ```
 
-**On Postgres** change the storage line and spell table names with their schema. Give the kernel a schema of
-its own, above all where the app's schema is served by a data API (Supabase `public`): the ledger and the
-stored results must not be reachable around the gate.
+**On Postgres** change the storage line and spell table names with their schema. Give the kernel a schema of its own, above
+all where the app's schema is served by a data API (Supabase `public`): the ledger and the stored results must not be
+reachable around the gate.
 
 ```ts
 registerStorage(postgresStorage({ url: process.env.APP_DATABASE_URL!, schema: 'sudoke', jwtSecret: process.env.APP_JWT_SECRET }))
@@ -1100,15 +1112,17 @@ registerStorage(postgresStorage({ url: process.env.APP_DATABASE_URL!, schema: 's
 ```
 
 Connections, migrations and pool sizes: the
-[`@sudoke/infra-postgres` README](https://www.npmjs.com/package/@sudoke/infra-postgres). Next.js, Workers and
-hot reload: [integration guide](integration-guide.md#6-serverless-and-hot-reload). Connecting screens, REST
-and MCP: the same guide.
+[`@sudoke/infra-postgres` README](https://www.npmjs.com/package/@sudoke/infra-postgres). Screens, REST, MCP, and
+[Next.js, Workers and hot reload](integration-guide.md#6-serverless-and-hot-reload): the
+[integration guide](integration-guide.md).
 
-**Releases.** `registerCatalogRelease({ catalogVersion, previousRevisions, changes })` tells callers what
-changed. An addition raises the minor version; removing or renaming something, or making an optional field
-required, raises the major one. Changing the shape of an event raises its version in `registerEventVersions` and
-[needs a translation](#changing-the-shape-of-an-event). A
-[release manifest](operations-guide.md#8-releases-and-their-manifests) lets a check hold you to both.
+**Releases.** `registerCatalogRelease({ catalogVersion, previousRevisions, changes })` tells callers what changed.
+
+- An addition raises the minor version. Removing or renaming something, or making an optional field required, raises the
+  major one.
+- Changing the shape of an event raises its version in `registerEventVersions` and
+  [needs a translation](#changing-the-shape-of-an-event).
+- A [release manifest](operations-guide.md#8-releases-and-their-manifests) lets a check hold you to both.
 
 ## 11. Checking your work
 
@@ -1129,17 +1143,20 @@ npm install -D @sudoke/dev-checks
 "sudoke": { "dataDirEnv": "APP_DATA_DIR", "layoutChecks": true } // layoutChecks: only with the folders of §2
 ```
 
-- **`check:app`** assembles the app in a temporary folder: does it boot, what does the kernel remark on, and is there one kernel and one zod?
-- **`collect:lines`** runs your smoke test and fails when a hook tried to write meanwhile, also when the hook hid it.
-- **`check:domain`** reads the sources: does anything touch the kernel's tables directly? With `layoutChecks` also: are the history summary and the surface map there, is
-  the file where its name says?
-- **`catalog:dump`** assembles the app in a temporary folder and writes everything it registered as JSON.
-  Commit the file, and every change of a contract shows up in the diff. **`catalog:view`** turns it into a
-  page.
-- **`check:ledger`** and **`db:status`** are for a copy of real data and for the step before a deployment
-  ([all tools](https://unpkg.com/@sudoke/dev-checks/README.md)).
-- **Test each command twice**: once it succeeds, once it is refused, with the `code`. Assemble against a
-  temporary folder, never against real data:
+| Script | |
+|---|---|
+| `check:app` | assembles the app in a temporary folder: does it boot, what does the kernel remark on, is there one kernel and one zod? |
+| `collect:lines` | runs your smoke test and fails when the kernel reported a defect in the app's code, such as a hook that tried to write, even if the hook hid the refusal |
+| `check:domain` | reads the sources: does anything touch the kernel's tables directly? With `layoutChecks` also: is every command where its name says, in the registry and in the surface maps, and has every event type a history summary? |
+| `check:ui` | checks the screens against the [surface guide](surface-development-guide.md) |
+| `catalog:dump` | writes everything the app registers as JSON. Commit the file, and every change of a contract shows up in the diff |
+| `catalog:view` | turns that file into a page |
+
+`check:ledger` and `db:status` are for a copy of real data and for the step before a deployment
+([all tools](https://unpkg.com/@sudoke/dev-checks/README.md)).
+
+**Test each command twice**: once it succeeds, once it is refused, with the `code`. Assemble against a temporary folder,
+never against real data:
 
 ```ts
 process.env.APP_DATA_DIR = mkdtempSync(join(tmpdir(), 'app-test-'))
@@ -1148,15 +1165,18 @@ const refused = await executeCommand('client.setRegion', { clientId, region: 'do
 assert.equal(refused.code, 'client.same_region')
 ```
 
-- **Rebuild once in your test run**: call `rebuildProjections()` and compare the tables before and after. A
-  rule that looks at the clock shows up here. Then expect `verifyTableGroups({ rowsOf })` to answer `[]`: it rebuilds each group
-  alone as well, where a rule that reads or writes a table without declaring it shows up, and so does a foreign key that
-  [stops a rebuild](operations-guide.md#4-rebuilding-the-read-tables).
-- **Check the table declarations.** The kernel does not read your SQL, so only a run shows whether a rule writes what it
-  declares. Call `enableTableCheck()` before you assemble the app for its tests: the engine then watches every rule and
-  hook, and a table that changes without being declared fails the command with `gate.undeclared_write`. At the end,
-  `verifyProjectionTables()` replays everything the tests wrote and lists the rules that stray; it does not need the
-  switch, and leaves the tables as they were:
+**Rebuild once in your test run.** Call `rebuildProjections()` and compare the tables before and after: a rule that looks at
+the clock shows up here. Then expect `verifyTableGroups({ rowsOf })` to answer `[]`. It rebuilds each group alone as well, and
+finds a rule that reads or writes a table without declaring it, and a foreign key that
+[stops a rebuild](operations-guide.md#4-rebuilding-the-read-tables).
+
+**Check the table declarations.** The kernel does not read your SQL, so only a run shows whether a rule writes what it
+declares:
+
+- `enableTableCheck()`, called before you assemble the app for its tests, lets the engine watch every rule and hook. A table
+  that changes without being declared fails the command with `gate.undeclared_write`.
+- `verifyProjectionTables()`, called at the end, replays everything the tests wrote and lists the rules that stray. It does
+  not need the switch, and leaves the tables as they were.
 
 ```ts
 enableTableCheck() // tests and staging only: it makes every write slower
@@ -1171,11 +1191,7 @@ assert.deepEqual(await verifyTableGroups({ rowsOf: (table) => db.prepare(`SELECT
 | Don't | Do |
 |---|---|
 | `await db.prepare('UPDATE clients …').run(…)` in `execute` | return an event, and let the projection rule write. For a table no event explains: `outsideLedger(table)` |
-| `throw new Error('already domestic')` | `throw new GateError(6, 'invariant', '…', { code: 'client.same_region' })` |
 | `SELECT … FROM events` | `readDomainEventsAfter(seq, { aggregateIds: [id] })` |
 | a second command that does almost the same | one command whose rules say when it applies |
 | rename a deployed command | add the new one, mark the old one `deprecated` |
 | an undo-only command | declare the existing command as the compensation |
-| a token or a temporary password as a plain `z.string()` | `secret(z.string())` |
-| `if (e.fullName) …` in a rule, for events of an older shape | a step in [`registerEventTranslations`](#changing-the-shape-of-an-event) |
-| a role check inside a handler | `allowedRoles` |
