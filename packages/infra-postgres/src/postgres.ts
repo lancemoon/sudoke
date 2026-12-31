@@ -448,7 +448,9 @@ export function openPostgresStorage(opts: PostgresStorageOptions, shared?: Share
           throw (err as { code?: unknown }).code === LOCK_TIMED_OUT ? busy(waitMs) : err
         }
       }
-      return transaction('', takeLane, fn, watch)
+      // read committed, whatever the server, the database or the role defaults to: every statement then reads what is committed when it runs. Anything stricter
+      // fixes what the transaction reads at its first statement — the one that waits here — and the writer would decide on the time before its turn
+      return transaction('isolation level read committed', takeLane, fn, watch)
     })
   }
 

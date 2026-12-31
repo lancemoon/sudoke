@@ -184,6 +184,8 @@ A right that is missing shows as `gate.execution_failed` with the `errorCode` `4
 
 - **One writer at a time, across all processes.** Every command and replay passes one advisory lock, so a reader
   following the sequence never misses a row. A writer waits for its turn up to `writeWaitMs`. Reads never wait.
+- **A writer reads what was committed before its turn.** Every write transaction is opened as `read committed`, whatever
+  `default_transaction_isolation` says for the server, the database or the role. Read snapshots stay `repeatable read`.
 - **A command may not idle in its turn.** The adapter sets `idle_in_transaction_session_timeout` to `idleLimitMs` inside
   each write transaction except a rebuild. Past it the server ends the transaction with its session
   ([what it means for a command](https://unpkg.com/@sudoke/kernel/docs/operations-guide.md#a-command-that-waits-too-long-is-ended)).
