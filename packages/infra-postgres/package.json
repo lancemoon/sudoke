@@ -1,6 +1,6 @@
 {
   "name": "@sudoke/infra-postgres",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "SUDOKE physical layer — postgres.js behind the kernel's async storage port (advisory-lock write lane; any Postgres: Neon · Supabase · RDS · self-host)",
   "keywords": [
     "sudoke",

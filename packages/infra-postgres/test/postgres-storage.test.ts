@@ -65,7 +65,7 @@ test.after(async () => {
 })
 
 /** Assembles the minimal item domain on a fresh schema in the target database */
-async function assemble(waits: { writeWaitMs?: number; auditWaitMs?: number } = { writeWaitMs: 30_000, auditWaitMs: 30_000 }, options: { max?: number } = {}) {
+async function assemble(waits: { writeWaitMs?: number; auditWaitMs?: number } = { writeWaitMs: 30_000, auditWaitMs: 30_000 }, options: { max?: number; connection?: Record<string, string> } = {}) {
   const S = `${BASE_SCHEMA}_${schemas.length + 1}_${Date.now() % 100000}`
   schemas.push(S)
   resetKernelForTests()
@@ -406,6 +406,39 @@ maybe('overlapping write transactions serialize on the advisory lock — the lat
     ])
     assert.deepEqual(order, ['a-wrote', 'a-done', 'b-saw-1']) // strict serialization: b ran after a committed, seeing exactly a's row
     assert.equal((await rowsOf(S)).length, 2)
+  } finally {
+    port.close?.()
+  }
+})
+
+maybe('a writer reads what was committed before its turn, whatever isolation level the server defaults to — the last seat goes to one', async () => {
+  // A server, a database or a role may default to repeatable read. There the first statement of a transaction fixes what all of it
+  // reads, and the first statement of a writer is the one that waits for its turn: it would read the time before the wait.
+  const { port, schema: S } = await assemble(undefined, { connection: { default_transaction_isolation: 'repeatable read' } })
+  try {
+    const takeLastSeat = (id: string, seated: () => Promise<void> = async () => {}) =>
+      port.immediate(async () => {
+        const taken = (await db.prepare(`SELECT COUNT(*) AS c FROM ${S}.items`).get()) as { c: unknown }
+        if (Number(taken.c) > 0) return
+        await db.prepare(`INSERT INTO ${S}.items (id, name, status) VALUES (?,?,?)`).run(id, id, 'open')
+        await seated()
+      })
+    let leave!: () => void
+    const staying = new Promise<void>((r) => (leave = r))
+    let sat!: () => void
+    const seated = new Promise<void>((r) => (sat = r))
+    const first = takeLastSeat('a', async () => {
+      sat()
+      await staying
+    })
+    await seated
+    const second = takeLastSeat('b')
+    // the second one has sent its first statement when the database shows somebody waiting for the lock
+    const waiting = () => admin!.unsafe(`SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`)
+    while ((await waiting()).length === 0) await new Promise((r) => setTimeout(r, 5))
+    leave()
+    await Promise.all([first, second])
+    assert.deepEqual((await rowsOf(S)).map((r) => r.id), ['a'], 'the one seat was given twice — the second writer read the time before its turn')
   } finally {
     port.close?.()
   }
