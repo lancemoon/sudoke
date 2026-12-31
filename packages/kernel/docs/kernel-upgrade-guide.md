@@ -19,6 +19,8 @@ No behavior, revision or error code moves, and the database stays as it is. No c
   shows. The earlier example left it unmarked, so a request with a `requestKey` keeps the token in the stored result, in plain text.
 - Every package is under the [Apache License 2.0](https://unpkg.com/@sudoke/kernel/LICENSE), and its page on npm links the repository.
 - The documentation describes the present state. Steps for apps on 0.14 or older are kept at the address of 0.15.1.
+- **`@sudoke/infra-postgres` 0.13.1 opens every write transaction as `read committed`.** Where the server, the database or the role defaults to `repeatable read`, a
+  writer read the state from before its turn, and two could both take the last seat. With the default of Postgres nothing changes. Nothing to do but update.
 
 ## 0.15.1 · infra 0.12.1 · identity 0.1.1 · mcp 0.1.1
 
